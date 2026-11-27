@@ -1153,10 +1153,8 @@ const subscriptionCardSoft = computed(() => {
                     'group relative min-h-[118px] cursor-pointer overflow-hidden rounded-2xl p-4 ring-1 transition-all duration-300 ring-inset',
                     subscriptionCardSoft
                         ? [
-                              'bg-[#f2fff2] ring-[#d8ead8]',
-                              isCurrentRoute('/subscription')
-                                  ? 'scale-[1.02] shadow-lg shadow-emerald-200/50'
-                                  : 'hover:scale-[1.01] hover:shadow-lg hover:shadow-emerald-100/70',
+                              'bg-[#f6f2ff] ring-[#e2d8f5]',
+                              isCurrentRoute('/subscription') ? 'scale-[1.02]' : 'hover:scale-[1.01]',
                           ]
                         : [
                               'ring-white/15',
@@ -1166,8 +1164,8 @@ const subscriptionCardSoft = computed(() => {
                           ],
                 ]"
             >
-                <!-- Latar sama dengan kartu paket di halaman afiliasi: garis lengkung atas, kotak-kotak di sudut bawah, pendar di sisi -->
-                <div v-if="subscriptionCardSoft" class="pointer-events-none absolute inset-0 z-[0]" aria-hidden="true">
+                <!-- Bentuk dari kartu paket afiliasi (garis lengkung atas, kotak-kotak di sudut bawah), gambarnya hijau sehingga diputar ke ungu lewat hue-rotate; tanpa pendar -->
+                <div v-if="subscriptionCardSoft" class="pointer-events-none absolute inset-0 z-[0] hue-rotate-[150deg]" aria-hidden="true">
                     <div class="absolute top-0 left-0 h-full">
                         <img width="195" height="337" src="/sastik-assets/img/shape/solution_shape05.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
                     </div>
@@ -1179,12 +1177,6 @@ const subscriptionCardSoft = computed(() => {
                     </div>
                     <div class="absolute right-0 bottom-0 w-16">
                         <img width="264" height="300" src="/sastik-assets/img/shape/solution_shape08.png" alt="" loading="lazy" decoding="async" class="h-auto w-full" />
-                    </div>
-                    <div class="absolute top-1/2 left-0 h-full -translate-y-1/2">
-                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
-                    </div>
-                    <div class="absolute top-1/2 right-0 h-full -translate-y-1/2">
-                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
                     </div>
                 </div>
                 <div v-else class="absolute top-0 right-0 z-[0] h-20 w-20 translate-x-10 -translate-y-10 rounded-full bg-white/10"></div>
@@ -1198,12 +1190,12 @@ const subscriptionCardSoft = computed(() => {
                     decoding="async"
                     :class="[
                         'pointer-events-none absolute -right-1 bottom-0 z-[1] h-[5.75rem] w-auto object-contain object-bottom transition-transform duration-300 select-none group-hover:-translate-y-0.5 group-hover:scale-105',
-                        subscriptionCardSoft ? 'drop-shadow-[0_4px_12px_rgba(13,23,56,0.15)]' : 'drop-shadow-[0_6px_16px_rgba(0,0,0,0.2)]',
+                        subscriptionCardSoft ? '' : 'drop-shadow-[0_6px_16px_rgba(0,0,0,0.2)]',
                     ]"
                 />
                 <div class="relative z-10 max-w-[72%] overflow-hidden pr-1">
                     <div class="mb-2 flex items-center gap-2.5">
-                        <Crown :class="['h-5 w-5 shrink-0 drop-shadow-sm', subscriptionCardSoft ? 'text-emerald-600' : 'text-amber-200']" />
+                        <Crown :class="['h-5 w-5 shrink-0', subscriptionCardSoft ? 'text-violet-600' : 'text-amber-200 drop-shadow-sm']" />
                         <span :class="['text-sm leading-tight font-black', subscriptionCardSoft ? 'text-[#0d1738]' : 'text-white']">
                             Subscription
                         </span>
@@ -1217,7 +1209,7 @@ const subscriptionCardSoft = computed(() => {
                                     !subscription?.starter_free &&
                                     !isStarterPlan
                                 "
-                                :class="['h-3 w-3 shrink-0', subscriptionCardSoft ? 'text-emerald-600/80' : 'text-white/70']"
+                                :class="['h-3 w-3 shrink-0', subscriptionCardSoft ? 'text-violet-600/80' : 'text-white/70']"
                             />
                             <span
                                 :class="[
