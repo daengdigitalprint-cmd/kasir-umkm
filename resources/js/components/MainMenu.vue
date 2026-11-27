@@ -1153,10 +1153,10 @@ const subscriptionCardSoft = computed(() => {
                     'group relative min-h-[118px] cursor-pointer overflow-hidden rounded-2xl p-4 ring-1 transition-all duration-300 ring-inset',
                     subscriptionCardSoft
                         ? [
-                              'bg-gradient-to-br from-violet-100 via-purple-50 to-fuchsia-100/90 ring-violet-200/70',
+                              'bg-[#f2fff2] ring-[#d8ead8]',
                               isCurrentRoute('/subscription')
-                                  ? 'scale-[1.02] shadow-lg shadow-violet-300/35'
-                                  : 'hover:scale-[1.01] hover:shadow-lg hover:shadow-violet-200/50',
+                                  ? 'scale-[1.02] shadow-lg shadow-emerald-200/50'
+                                  : 'hover:scale-[1.01] hover:shadow-lg hover:shadow-emerald-100/70',
                           ]
                         : [
                               'ring-white/15',
@@ -1166,13 +1166,28 @@ const subscriptionCardSoft = computed(() => {
                           ],
                 ]"
             >
-                <!-- Decorative circle -->
-                <div
-                    :class="[
-                        'absolute top-0 right-0 z-[0] h-20 w-20 translate-x-10 -translate-y-10 rounded-full',
-                        subscriptionCardSoft ? 'bg-violet-300/25' : 'bg-white/10',
-                    ]"
-                ></div>
+                <!-- Latar sama dengan kartu paket di halaman afiliasi: garis lengkung atas, kotak-kotak di sudut bawah, pendar di sisi -->
+                <div v-if="subscriptionCardSoft" class="pointer-events-none absolute inset-0 z-[0]" aria-hidden="true">
+                    <div class="absolute top-0 left-0 h-full">
+                        <img width="195" height="337" src="/sastik-assets/img/shape/solution_shape05.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute top-0 right-0 h-full">
+                        <img width="195" height="337" src="/sastik-assets/img/shape/solution_shape06.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute bottom-0 left-0 w-16">
+                        <img width="264" height="299" src="/sastik-assets/img/shape/solution_shape07.png" alt="" loading="lazy" decoding="async" class="h-auto w-full" />
+                    </div>
+                    <div class="absolute right-0 bottom-0 w-16">
+                        <img width="264" height="300" src="/sastik-assets/img/shape/solution_shape08.png" alt="" loading="lazy" decoding="async" class="h-auto w-full" />
+                    </div>
+                    <div class="absolute top-1/2 left-0 h-full -translate-y-1/2">
+                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute top-1/2 right-0 h-full -translate-y-1/2">
+                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                </div>
+                <div v-else class="absolute top-0 right-0 z-[0] h-20 w-20 translate-x-10 -translate-y-10 rounded-full bg-white/10"></div>
                 <!-- Maskot -->
                 <img
                     src="/subscription.webp"
@@ -1183,13 +1198,13 @@ const subscriptionCardSoft = computed(() => {
                     decoding="async"
                     :class="[
                         'pointer-events-none absolute -right-1 bottom-0 z-[1] h-[5.75rem] w-auto object-contain object-bottom transition-transform duration-300 select-none group-hover:-translate-y-0.5 group-hover:scale-105',
-                        subscriptionCardSoft ? 'drop-shadow-[0_4px_12px_rgba(91,33,182,0.15)]' : 'drop-shadow-[0_6px_16px_rgba(0,0,0,0.2)]',
+                        subscriptionCardSoft ? 'drop-shadow-[0_4px_12px_rgba(13,23,56,0.15)]' : 'drop-shadow-[0_6px_16px_rgba(0,0,0,0.2)]',
                     ]"
                 />
                 <div class="relative z-10 max-w-[72%] overflow-hidden pr-1">
                     <div class="mb-2 flex items-center gap-2.5">
-                        <Crown :class="['h-5 w-5 shrink-0 drop-shadow-sm', subscriptionCardSoft ? 'text-violet-500' : 'text-amber-200']" />
-                        <span :class="['text-sm leading-tight font-black', subscriptionCardSoft ? 'text-violet-950' : 'text-white']">
+                        <Crown :class="['h-5 w-5 shrink-0 drop-shadow-sm', subscriptionCardSoft ? 'text-emerald-600' : 'text-amber-200']" />
+                        <span :class="['text-sm leading-tight font-black', subscriptionCardSoft ? 'text-[#0d1738]' : 'text-white']">
                             Subscription
                         </span>
                     </div>
@@ -1202,12 +1217,12 @@ const subscriptionCardSoft = computed(() => {
                                     !subscription?.starter_free &&
                                     !isStarterPlan
                                 "
-                                :class="['h-3 w-3 shrink-0', subscriptionCardSoft ? 'text-violet-500/80' : 'text-white/70']"
+                                :class="['h-3 w-3 shrink-0', subscriptionCardSoft ? 'text-emerald-600/80' : 'text-white/70']"
                             />
                             <span
                                 :class="[
                                     'truncate text-xs leading-snug font-semibold',
-                                    subscriptionCardSoft ? 'text-violet-800/90' : 'text-white/90',
+                                    subscriptionCardSoft ? 'text-[#5a5869]' : 'text-white/90',
                                 ]"
                             >
                                 {{ subscriptionStatusText || 'Lihat Paket' }}
