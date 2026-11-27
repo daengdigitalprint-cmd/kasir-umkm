@@ -356,54 +356,54 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
                 </div>
             </div>
 
-            <!-- Tab Navigation -->
-            <div class="flex gap-2">
+            <!-- Tab Navigation: ponsel & tablet kecil 2 kolom (tombol ganjil terakhir selebar baris); mulai md satu baris dengan ikon di atas label agar label tidak terpecah -->
+            <div class="grid grid-cols-2 gap-2 md:flex">
                 <button
                     @click="activeTab = 'subscription'"
-                    class="flex-1 rounded-xl px-5 py-3 text-sm font-bold transition-all border-2"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
                     :class="activeTab === 'subscription'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex items-center justify-center gap-2">
-                        <Crown class="h-4 w-4" />
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                        <Crown class="h-4 w-4 shrink-0" />
                         Paket Subscription
                     </div>
                 </button>
                 <button
                     v-if="outletInfo?.can_buy_addon"
                     @click="activeTab = 'outlet'"
-                    class="flex-1 rounded-xl px-5 py-3 text-sm font-bold transition-all border-2"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
                     :class="activeTab === 'outlet'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex items-center justify-center gap-2">
-                        <Store class="h-4 w-4" />
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                        <Store class="h-4 w-4 shrink-0" />
                         Tambah Outlet
                     </div>
                 </button>
                 <button
                     @click="activeTab = 'attendance'"
-                    class="flex-1 rounded-xl px-5 py-3 text-sm font-bold transition-all border-2"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
                     :class="activeTab === 'attendance'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex items-center justify-center gap-2">
-                        <CalendarCheck class="h-4 w-4" />
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                        <CalendarCheck class="h-4 w-4 shrink-0" />
                         Absensi + Payroll
                     </div>
                 </button>
                 <button
                     @click="activeTab = 'central_kitchen'"
-                    class="flex-1 rounded-xl px-5 py-3 text-sm font-bold transition-all border-2"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
                     :class="activeTab === 'central_kitchen'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex items-center justify-center gap-2">
-                        <Warehouse class="h-4 w-4" />
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                        <Warehouse class="h-4 w-4 shrink-0" />
                         Gudang Pusat Pro
                     </div>
                 </button>
