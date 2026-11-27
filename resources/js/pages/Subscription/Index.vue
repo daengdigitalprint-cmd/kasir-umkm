@@ -356,16 +356,16 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
                 </div>
             </div>
 
-            <!-- Tab Navigation: ponsel & tablet kecil 2 kolom (tombol ganjil terakhir selebar baris); mulai md satu baris dengan ikon di atas label agar label tidak terpecah -->
+            <!-- Tab Navigation: ponsel & tablet kecil 2 kolom (tombol ganjil terakhir selebar baris); mulai md satu baris, ikon di samping label. Tombol hanya ±170px di md–lg, jadi teks 13px + padding rapat agar label tetap satu baris -->
             <div class="grid grid-cols-2 gap-2 md:flex">
                 <button
                     @click="activeTab = 'subscription'"
-                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:px-2 md:py-3 md:text-[13px] xl:px-3 xl:text-sm"
                     :class="activeTab === 'subscription'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:gap-1.5 md:whitespace-nowrap xl:gap-2">
                         <Crown class="h-4 w-4 shrink-0" />
                         Paket Subscription
                     </div>
@@ -373,36 +373,36 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
                 <button
                     v-if="outletInfo?.can_buy_addon"
                     @click="activeTab = 'outlet'"
-                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:px-2 md:py-3 md:text-[13px] xl:px-3 xl:text-sm"
                     :class="activeTab === 'outlet'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:gap-1.5 md:whitespace-nowrap xl:gap-2">
                         <Store class="h-4 w-4 shrink-0" />
                         Tambah Outlet
                     </div>
                 </button>
                 <button
                     @click="activeTab = 'attendance'"
-                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:px-2 md:py-3 md:text-[13px] xl:px-3 xl:text-sm"
                     :class="activeTab === 'attendance'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:gap-1.5 md:whitespace-nowrap xl:gap-2">
                         <CalendarCheck class="h-4 w-4 shrink-0" />
                         Absensi + Payroll
                     </div>
                 </button>
                 <button
                     @click="activeTab = 'central_kitchen'"
-                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:py-3"
+                    class="min-w-0 rounded-xl border-2 px-3 py-2.5 text-xs font-bold leading-tight transition-all odd:last:col-span-2 sm:text-sm md:flex-1 md:px-2 md:py-3 md:text-[13px] xl:px-3 xl:text-sm"
                     :class="activeTab === 'central_kitchen'
                         ? 'bg-violet-600 text-white border-violet-600 shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-violet-300 hover:text-violet-600'"
                 >
-                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:flex-col md:gap-1 md:whitespace-nowrap">
+                    <div class="flex h-full items-center justify-center gap-1.5 text-center sm:gap-2 md:gap-1.5 md:whitespace-nowrap xl:gap-2">
                         <Warehouse class="h-4 w-4 shrink-0" />
                         Gudang Pusat Pro
                     </div>
