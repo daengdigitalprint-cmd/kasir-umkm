@@ -245,6 +245,8 @@ const subscriptionStatus = computed(() => {
     if (daysRemaining.value <= 7) return 'expiring';
     return 'active';
 });
+// Banner berlatar terang hanya untuk status aktif; status peringatan tetap berwarna mencolok.
+const isActiveBanner = computed(() => subscriptionStatus.value === 'active');
 
 const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
 </script>
@@ -257,26 +259,49 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
             <!-- Status Banner -->
             <div :class="[
                 'relative overflow-hidden rounded-2xl p-6',
-                subscriptionStatus === 'active' ? 'bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700' :
+                isActiveBanner ? 'bg-[#f2fff2] ring-1 ring-inset ring-[#d8ead8]' :
                 subscriptionStatus === 'expiring' ? 'bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600' :
                 subscriptionStatus === 'expired' ? 'bg-gradient-to-br from-red-500 via-red-600 to-rose-700' :
                 'bg-gradient-to-br from-slate-600 via-slate-700 to-slate-800'
             ]">
-                <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-32 translate-x-32"></div>
-                <div class="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full translate-y-24 -translate-x-24"></div>
+                <!-- Status aktif: latar sama dengan kartu paket di halaman afiliasi (dan kartu Subscription di sidebar) -->
+                <div v-if="isActiveBanner" class="pointer-events-none absolute inset-0" aria-hidden="true">
+                    <div class="absolute top-0 left-0 h-full max-h-[337px]">
+                        <img width="195" height="337" src="/sastik-assets/img/shape/solution_shape05.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute top-0 right-0 h-full max-h-[337px]">
+                        <img width="195" height="337" src="/sastik-assets/img/shape/solution_shape06.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute bottom-0 left-0 w-24 sm:w-32">
+                        <img width="264" height="299" src="/sastik-assets/img/shape/solution_shape07.png" alt="" loading="lazy" decoding="async" class="h-auto w-full" />
+                    </div>
+                    <div class="absolute right-0 bottom-0 w-24 sm:w-32">
+                        <img width="264" height="300" src="/sastik-assets/img/shape/solution_shape08.png" alt="" loading="lazy" decoding="async" class="h-auto w-full" />
+                    </div>
+                    <div class="absolute top-1/2 left-0 h-full max-h-[370px] -translate-y-1/2">
+                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                    <div class="absolute top-1/2 right-0 h-full max-h-[370px] -translate-y-1/2">
+                        <img width="204" height="370" src="/sastik-assets/img/shape/circle-blur03.png" alt="" loading="lazy" decoding="async" class="h-full w-auto" />
+                    </div>
+                </div>
+                <template v-else>
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-32 translate-x-32"></div>
+                    <div class="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full translate-y-24 -translate-x-24"></div>
+                </template>
 
                 <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div>
                         <div class="flex items-center gap-3 mb-2">
-                            <div class="p-2.5 bg-white/20 backdrop-blur-sm rounded-xl">
+                            <div :class="['p-2.5 rounded-xl', isActiveBanner ? 'bg-emerald-600 shadow-sm' : 'bg-white/20 backdrop-blur-sm']">
                                 <Crown class="h-5 w-5 text-white" />
                             </div>
-                            <h2 class="text-xl md:text-2xl font-bold text-white">Status Subscription</h2>
+                            <h2 :class="['text-xl md:text-2xl font-bold', isActiveBanner ? 'text-[#0d1738]' : 'text-white']">Status Subscription</h2>
                         </div>
-                        <p class="text-white/80 text-sm">{{ store.name }}</p>
+                        <p :class="['text-sm', isActiveBanner ? 'font-semibold text-[#5a5869]' : 'text-white/80']">{{ store.name }}</p>
 
                         <div class="flex flex-wrap items-center gap-3 mt-3">
-                            <Badge class="px-3 py-1 text-xs font-bold rounded-full bg-white text-slate-800">
+                            <Badge :class="['px-3 py-1 text-xs font-bold rounded-full', isActiveBanner ? 'bg-emerald-600 text-white hover:bg-emerald-600' : 'bg-white text-slate-800']">
                                 <component
                                     :is="subscriptionStatus === 'active' ? Shield :
                                          subscriptionStatus === 'expiring' ? AlertCircle :
@@ -289,13 +314,13 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
                             </Badge>
                             <span
                                 v-if="store.subscription_end && daysRemaining > 0 && !isStarterFreeUi"
-                                class="text-white/90 text-sm flex items-center gap-1.5"
+                                :class="['text-sm flex items-center gap-1.5', isActiveBanner ? 'font-semibold text-[#0d1738]' : 'text-white/90']"
                             >
                                 <Clock class="h-3.5 w-3.5" /> {{ daysRemaining }} hari tersisa
                             </span>
                             <span
                                 v-if="store.subscription_end && !isStarterFreeUi"
-                                class="text-white/70 text-sm flex items-center gap-1.5"
+                                :class="['text-sm flex items-center gap-1.5', isActiveBanner ? 'text-[#5a5869]' : 'text-white/70']"
                             >
                                 <Calendar class="h-3.5 w-3.5" /> Berakhir: {{ formatDate(store.subscription_end) }}
                             </span>
@@ -305,7 +330,12 @@ const hasPendingPayment = computed(() => latestPayment?.status === 'pending');
                         v-if="paymentHistory.length > 0"
                         @click="showHistory = !showHistory"
                         variant="ghost"
-                        class="text-white hover:bg-white/20 border border-white/30 rounded-xl px-4 py-2 text-xs font-semibold"
+                        :class="[
+                            'border rounded-xl px-4 py-2 text-xs font-semibold',
+                            isActiveBanner
+                                ? 'border-[#d8ead8] bg-white/80 text-[#0d1738] hover:bg-white hover:text-[#0d1738]'
+                                : 'text-white hover:bg-white/20 border-white/30',
+                        ]"
                     >
                         <FileText class="h-3.5 w-3.5 mr-1.5" />
                         Riwayat
