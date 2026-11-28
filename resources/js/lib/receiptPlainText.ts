@@ -7,6 +7,7 @@ import {
     escPosLineSpacing,
     type EscPosLine,
 } from './escPosEncode';
+import { receiptCustomerName } from './thermalReceipt';
 
 export function formatCurrencyId(amount: number): string {
     if (Number.isNaN(amount) || amount === null || amount === undefined) {
@@ -160,6 +161,18 @@ export function buildReceiptPlainLinesFromPosResponse(
     lines.push(rowLR('No. Struk', String(tx.transaction_number ?? ''), w));
     lines.push(rowLR('Tgl/Jam', tglStr, w));
     lines.push(rowLR('Kasir', String((tx.user as { name?: string } | undefined)?.name ?? ''), w));
+    // Nama pelanggan: satu baris bila muat, kalau panjang dipindah ke baris berikutnya.
+    const customerName = receiptCustomerName(tx);
+    if (customerName) {
+        if (customerName.length <= w - 'Pelanggan'.length - 1) {
+            lines.push(rowLR('Pelanggan', customerName, w));
+        } else {
+            lines.push('Pelanggan');
+            for (const chunk of wrapText(customerName, w)) {
+                lines.push(chunk);
+            }
+        }
+    }
     const barberName = String(((tx.barber as { name?: string } | undefined)?.name) ?? '').trim();
     if (barberName) {
         lines.push(rowLR('Teknisi', barberName, w));

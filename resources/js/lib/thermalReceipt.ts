@@ -47,6 +47,17 @@ export function watermarkLines(value: unknown): string[] {
         .slice(0, 3);
 }
 
+/**
+ * Nama pelanggan untuk dicetak di struk: dari pelanggan yang terkait transaksi, atau nama yang diketik
+ * kasir (transaksi luring belum punya relasi pelanggan). Pelanggan "Umum" tidak dicetak.
+ */
+export function receiptCustomerName(tx: Record<string, unknown>): string {
+    const rel = tx.customer;
+    const fromRelation = rel && typeof rel === 'object' ? (rel as { name?: unknown }).name : null;
+    const name = String(fromRelation ?? tx.customer_name ?? '').trim();
+    return name && name.toLowerCase() !== 'umum' ? name : '';
+}
+
 export function mergeReceiptConfig(
     fromTx: Partial<ReceiptConfig> | null | undefined,
     fallback: Partial<ReceiptConfig> | null | undefined,
@@ -297,6 +308,10 @@ export function buildThermalReceiptInnerHtml(
     const payLabel = paymentMethodLabel(String(tx.payment_method));
 
     const barberName = String((tx.barber as { name?: string } | undefined)?.name ?? '').trim();
+    const customerName = receiptCustomerName(tx);
+    const customerRow = customerName
+        ? `<div class="struk-row struk-small"><span>Pelanggan</span><span style="text-align:right;max-width:62%;word-break:break-word">${escapeHtml(customerName)}</span></div>`
+        : '';
     const barberRow = barberName
         ? `<div class="struk-row struk-small"><span>Teknisi</span><span>${escapeHtml(barberName)}</span></div>`
         : '';
@@ -349,6 +364,7 @@ export function buildThermalReceiptInnerHtml(
                 <div class="struk-row struk-small"><span>No. Struk</span><span>${escapeHtml(String(tx.transaction_number ?? ''))}</span></div>
                 <div class="struk-row struk-small"><span>Tgl/Jam</span><span>${escapeHtml(tglStr)}</span></div>
                 <div class="struk-row struk-small"><span>Kasir</span><span>${escapeHtml(String((tx.user as { name?: string } | undefined)?.name ?? ''))}</span></div>
+                ${customerRow}
                 ${barberRow}
                 ${fnbMeta}
                 <div class="struk-rule"></div>
