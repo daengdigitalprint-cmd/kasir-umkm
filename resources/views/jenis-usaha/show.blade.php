@@ -120,6 +120,7 @@
 @endsection
 
 @section('content')
+<main id="konten">
     <section class="ju-hero">
         <div class="wrap">
             <nav class="crumbs" aria-label="Breadcrumb">
@@ -283,4 +284,5 @@
             </div>
         </div>
     </section>
+</main>
 @endsection

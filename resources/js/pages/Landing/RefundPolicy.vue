@@ -125,6 +125,7 @@ onUnmounted(() => {
             <div id="smooth-content" class="lp-panduan-root">
                 <LandingNav :maskot-url="maskotUrl" />
 
+                <main id="konten">
                 <section class="lp-panduan-hero gt-hero-3">
                     <div class="hero-circle-shape">
                         <img :src="`${buyerAssetsBase}/img/shape/hero-circle.png`" alt="" />
@@ -162,7 +163,7 @@ onUnmounted(() => {
                             <aside class="col-lg-4">
                                 <div class="lp-panduan-toc">
                                     <div class="gt-section-title style-3 mb-3">
-                                        <h6 class="tt-capitalize wow fadeInUp">Navigasi</h6>
+                                        <h6 class="tt-capitalize wow fadeInUp" role="presentation">Navigasi</h6>
                                         <h2 class="lp-panduan-toc-title">Lompat ke topik</h2>
                                     </div>
                                     <nav aria-label="Daftar isi kebijakan refund">
@@ -182,7 +183,7 @@ onUnmounted(() => {
                                 <div class="lp-panduan-sections">
 
                                     <article id="umum" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">01</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">01</span>
                                         <h2 class="lp-panduan-card-title">Ketentuan Umum</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kebijakan refund ini berlaku untuk semua pengguna yang telah melakukan pembayaran
@@ -196,7 +197,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="kelayakan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">02</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">02</span>
                                         <h2 class="lp-panduan-card-title">Kelayakan Refund</h2>
                                         <p class="lp-panduan-card-intro">Pengembalian dana dapat dilakukan dalam situasi berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -208,7 +209,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="prosedur" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">03</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">03</span>
                                         <h2 class="lp-panduan-card-title">Prosedur Pengajuan Refund</h2>
                                         <p class="lp-panduan-card-intro">Untuk mengajukan pengembalian dana, silakan ikuti langkah-langkah berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -220,7 +221,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="durasi" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">04</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">04</span>
                                         <h2 class="lp-panduan-card-title">Durasi Pemrosesan</h2>
                                         <ul class="lp-panduan-bullets">
                                             <li><i class="fa-solid fa-circle-check"></i><span><strong>Verifikasi:</strong> 1x24 jam kerja sejak permintaan diterima lengkap.</span></li>
@@ -231,7 +232,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="pengecualian" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">05</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">05</span>
                                         <h2 class="lp-panduan-card-title">Pengecualian</h2>
                                         <p class="lp-panduan-card-intro">Refund <strong>tidak</strong> dapat dilakukan dalam kasus berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -248,7 +249,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="sengketa" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">06</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">06</span>
                                         <h2 class="lp-panduan-card-title">Penyelesaian Sengketa</h2>
                                         <p class="lp-panduan-card-intro">
                                             Jika Anda tidak puas dengan keputusan refund, Anda dapat mengajukan banding
@@ -258,7 +259,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="perubahan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">07</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">07</span>
                                         <h2 class="lp-panduan-card-title">Perubahan Kebijakan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kasir UMKM by MaccaPOS berhak mengubah kebijakan refund ini kapan saja. Perubahan akan
@@ -268,7 +269,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="kontak" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">08</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">08</span>
                                         <h2 class="lp-panduan-card-title">Kontak Kami</h2>
                                         <p class="lp-panduan-card-intro">
                                             Untuk pertanyaan terkait kebijakan refund, silakan hubungi kami:
@@ -295,6 +296,7 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </section>
+                </main>
 
                 <LandingFooter :assets-base="buyerAssetsBase" />
             </div>

@@ -129,6 +129,7 @@ onUnmounted(() => {
             <div id="smooth-content" class="lp-panduan-root">
                 <LandingNav :maskot-url="maskotUrl" />
 
+                <main id="konten">
                 <section class="lp-panduan-hero gt-hero-3">
                     <div class="hero-circle-shape">
                         <img :src="`${buyerAssetsBase}/img/shape/hero-circle.png`" alt="" />
@@ -166,7 +167,7 @@ onUnmounted(() => {
                             <aside class="col-lg-4">
                                 <div class="lp-panduan-toc">
                                     <div class="gt-section-title style-3 mb-3">
-                                        <h6 class="tt-capitalize wow fadeInUp">Navigasi</h6>
+                                        <h6 class="tt-capitalize wow fadeInUp" role="presentation">Navigasi</h6>
                                         <h2 class="lp-panduan-toc-title">Lompat ke topik</h2>
                                     </div>
                                     <nav aria-label="Daftar isi syarat dan ketentuan">
@@ -186,7 +187,7 @@ onUnmounted(() => {
                                 <div class="lp-panduan-sections">
 
                                     <article id="penerimaan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">01</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">01</span>
                                         <h2 class="lp-panduan-card-title">Penerimaan Ketentuan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Dengan mengakses atau menggunakan layanan Kasir UMKM by MaccaPOS ("layanan"), Anda menyetujui
@@ -201,7 +202,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="layanan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">02</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">02</span>
                                         <h2 class="lp-panduan-card-title">Deskripsi Layanan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kasir UMKM by MaccaPOS adalah platform aplikasi kasir berbasis web yang dirancang untuk membantu
@@ -216,7 +217,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="akun" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">03</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">03</span>
                                         <h2 class="lp-panduan-card-title">Pendaftaran & Akun</h2>
                                         <p class="lp-panduan-card-intro">Untuk menggunakan layanan kami, Anda perlu membuat akun:</p>
                                         <ul class="lp-panduan-bullets">
@@ -229,7 +230,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="kewajiban" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">04</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">04</span>
                                         <h2 class="lp-panduan-card-title">Kewajiban Pengguna</h2>
                                         <p class="lp-panduan-card-intro">Sebagai pengguna layanan, Anda wajib:</p>
                                         <ul class="lp-panduan-bullets">
@@ -242,7 +243,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="larangan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">05</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">05</span>
                                         <h2 class="lp-panduan-card-title">Larangan Penggunaan</h2>
                                         <p class="lp-panduan-card-intro">Anda dilarang untuk:</p>
                                         <ul class="lp-panduan-bullets">
@@ -256,7 +257,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="langganan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">06</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">06</span>
                                         <h2 class="lp-panduan-card-title">Langganan & Pembayaran</h2>
                                         <ul class="lp-panduan-bullets">
                                             <li><i class="fa-solid fa-circle-check"></i><span><strong>Paket gratis:</strong> paket Starter tersedia gratis selamanya dengan fitur dasar.</span></li>
@@ -269,7 +270,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="hak-kekayaan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">07</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">07</span>
                                         <h2 class="lp-panduan-card-title">Hak Kekayaan Intelektual</h2>
                                         <p class="lp-panduan-card-intro">
                                             Seluruh konten, kode sumber, desain, logo, dan materi lainnya dalam layanan ini adalah
@@ -283,7 +284,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="pembatasan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">08</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">08</span>
                                         <h2 class="lp-panduan-card-title">Pembatasan Tanggung Jawab</h2>
                                         <p class="lp-panduan-card-intro">
                                             Sejauh diizinkan oleh hukum yang berlaku, Kasir UMKM by MaccaPOS tidak bertanggung jawab atas:
@@ -301,7 +302,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="penghentian" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">09</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">09</span>
                                         <h2 class="lp-panduan-card-title">Penghentian Layanan</h2>
                                         <ul class="lp-panduan-bullets">
                                             <li><i class="fa-solid fa-circle-check"></i><span><strong>Oleh pengguna:</strong> Anda dapat menghentikan penggunaan layanan dan menghapus akun kapan saja.</span></li>
@@ -312,7 +313,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="hukum" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">10</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">10</span>
                                         <h2 class="lp-panduan-card-title">Hukum yang Berlaku</h2>
                                         <p class="lp-panduan-card-intro">
                                             Ketentuan ini tunduk pada dan ditafsirkan sesuai hukum Negara Kesatuan Republik Indonesia.
@@ -323,7 +324,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="perubahan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">11</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">11</span>
                                         <h2 class="lp-panduan-card-title">Perubahan Ketentuan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kami berhak memperbarui Syarat dan Ketentuan ini sewaktu-waktu. Perubahan signifikan
@@ -334,7 +335,7 @@ onUnmounted(() => {
                                     </article>
 
                                     <article id="kontak" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">12</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">12</span>
                                         <h2 class="lp-panduan-card-title">Kontak Kami</h2>
                                         <p class="lp-panduan-card-intro">
                                             Jika Anda memiliki pertanyaan terkait Syarat dan Ketentuan ini, silakan hubungi kami:
@@ -361,6 +362,7 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </section>
+                </main>
 
                 <LandingFooter :assets-base="buyerAssetsBase" />
             </div>

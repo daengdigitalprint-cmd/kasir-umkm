@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Blog — Kasir UMKM by MaccaPOS')</title>
     @yield('meta')
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -142,12 +143,12 @@
         .cta-side { border-radius: 20px; padding: 26px 24px; background: var(--primary); color: #fff; text-align: center; }
         .cta-side .ic-big { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 14px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; color: #fff; }
         .cta-side h2 { color: #fff; font-size: 20px; margin: 0 0 8px; }
-        .cta-side p { color: #ddd7ff; font-size: 14px; margin: 0 0 18px; }
+        .cta-side p { color: #f4f2ff; font-size: 14px; margin: 0 0 18px; }
         .cta-side ul { list-style: none; margin: 0 0 18px; padding: 0; text-align: left; display: inline-block; }
         .cta-side ul li { font-size: 13.5px; color: #eceaff; margin-bottom: 8px; display: flex; gap: 9px; align-items: center; }
         .cta-side ul li .icon { color: var(--lime); }
         .cta-side .btn { width: 100%; }
-        .cta-side .fineprint { margin: 12px 0 0; font-size: 12px; color: #c9c1fb; }
+        .cta-side .fineprint { margin: 12px 0 0; font-size: 12px; color: #ebe8ff; }
 
         /* ====== Footer (mengikuti landing) ====== */
         footer.site { margin-top: 56px; padding-bottom: 8px; }
@@ -168,6 +169,8 @@
         @media (min-width: 900px) { .foot-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
         .foot-main h2 { font-size: clamp(24px, 3.2vw, 36px); margin: 10px 0 12px; }
         .foot-main > div > p { color: #4a4860; margin: 0 0 22px; max-width: 420px; }
+        /* Kontras link di kartu lavender (WCAG AA) + garis bawah agar tidak hanya dibedakan warna. */
+        .foot-main > div > p a { color: #3a22c9; text-decoration: underline; text-underline-offset: 2px; }
         .foot-acts { display: flex; flex-wrap: wrap; gap: 10px; }
         .foot-contact { display: grid; gap: 16px; align-content: start; }
         .foot-contact .row { display: flex; gap: 13px; align-items: flex-start; color: var(--ink); font-size: 16px; font-weight: 700; font-family: var(--font-display); }

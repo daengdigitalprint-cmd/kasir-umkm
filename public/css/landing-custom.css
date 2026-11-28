@@ -815,3 +815,16 @@ h1:where(.lp-fs-h2) {
     text-align: start;
     cursor: pointer;
 }
+
+/* Audit a11y: teks hak cipta & tautan footer bawah terlalu pucat (rgba .5 = 3,47:1). */
+.xb-footer_bottom p {
+    color: #5f5c70;
+}
+
+/* Audit a11y: link di isi halaman legal/panduan diberi garis bawah + warna kontras AA (6,3:1). */
+.lp-panduan-card-intro a,
+.lp-panduan-bullets a {
+    color: #4f46e5;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}

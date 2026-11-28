@@ -27,7 +27,7 @@
 
     .kt-chip-row { display: flex; align-items: center; gap: 12px; }
     .kt-chip { flex: none; width: 40px; height: 40px; border-radius: 12px; background: rgba(83, 58, 253, .1); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-family: var(--font-display); font-weight: 800; }
-    .kt-step-label { font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: #94a3b8; }
+    .kt-step-label { font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: #64748b; }
     .kt-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 700; color: var(--primary); }
     .kt-more:hover { color: var(--primary-dark); }
     .kt-solusi { margin-top: 12px !important; padding-top: 12px; border-top: 1px dashed #e2e8f0; color: #334155 !important; }

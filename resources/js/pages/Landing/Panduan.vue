@@ -446,6 +446,7 @@ onUnmounted(() => {
             <div id="smooth-content" class="lp-panduan-root">
                 <LandingNav :maskot-url="maskotUrl" />
 
+                <main id="konten">
                 <!-- Hero ala landing (gradient gelap) -->
                 <section class="lp-panduan-hero gt-hero-3">
                     <div class="hero-circle-shape">
@@ -496,7 +497,7 @@ onUnmounted(() => {
                             <aside class="col-lg-4">
                                 <div class="lp-panduan-toc">
                                     <div class="gt-section-title style-3 mb-3">
-                                        <h6 class="tt-capitalize wow fadeInUp">Daftar Isi</h6>
+                                        <h6 class="tt-capitalize wow fadeInUp" role="presentation">Daftar Isi</h6>
                                         <h2 class="lp-panduan-toc-title">Lompat ke topik</h2>
                                     </div>
                                     <nav aria-label="Isi panduan">
@@ -523,7 +524,7 @@ onUnmounted(() => {
                                         :key="section.id"
                                         class="lp-panduan-card scroll-mt-28 wow fadeInUp"
                                     >
-                                        <span class="lp-panduan-card-num">
+                                        <span class="lp-panduan-card-num" aria-hidden="true">
                                             {{ String(sIdx + 1).padStart(2, '0') }}
                                         </span>
                                         <h2 class="lp-panduan-card-title">{{ section.title }}</h2>
@@ -574,6 +575,7 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </section>
+                </main>
 
                 <LandingFooter :assets-base="buyerAssetsBase" />
             </div>

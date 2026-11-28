@@ -178,6 +178,7 @@ onUnmounted(() => {
             <div id="smooth-content" class="lp-panduan-root">
                 <LandingNav :maskot-url="maskotUrl" />
 
+                <main id="konten">
                 <!-- Hero ala landing (gradient gelap) -->
                 <section class="lp-panduan-hero gt-hero-3">
                     <div class="hero-circle-shape">
@@ -233,7 +234,7 @@ onUnmounted(() => {
                             <aside class="col-lg-4">
                                 <div class="lp-panduan-toc">
                                     <div class="gt-section-title style-3 mb-3">
-                                        <h6 class="tt-capitalize wow fadeInUp">Navigasi</h6>
+                                        <h6 class="tt-capitalize wow fadeInUp" role="presentation">Navigasi</h6>
                                         <h2 class="lp-panduan-toc-title">Lompat ke topik</h2>
                                     </div>
                                     <nav aria-label="Daftar isi kebijakan privasi">
@@ -257,7 +258,7 @@ onUnmounted(() => {
 
                                     <!-- 1. Pendahuluan -->
                                     <article id="pendahuluan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">01</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">01</span>
                                         <h2 class="lp-panduan-card-title">Pendahuluan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Selamat datang di Kasir UMKM by MaccaPOS ("kami", "kita", atau "aplikasi"). Kebijakan Privasi
@@ -282,7 +283,7 @@ onUnmounted(() => {
 
                                     <!-- 2. Data yang Dikumpulkan -->
                                     <article id="data-dikumpulkan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">02</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">02</span>
                                         <h2 class="lp-panduan-card-title">Data yang Kami Kumpulkan</h2>
                                         <p class="lp-panduan-card-intro">Kami mengumpulkan data berikut untuk menyediakan dan meningkatkan layanan kami:</p>
 
@@ -324,7 +325,7 @@ onUnmounted(() => {
 
                                     <!-- 3. Cara Kami Menggunakan Data -->
                                     <article id="cara-penggunaan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">03</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">03</span>
                                         <h2 class="lp-panduan-card-title">Cara Kami Menggunakan Data</h2>
                                         <p class="lp-panduan-card-intro">Data yang kami kumpulkan digunakan untuk berbagai keperluan berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -340,7 +341,7 @@ onUnmounted(() => {
 
                                     <!-- 4. Dasar Hukum Pemrosesan -->
                                     <article id="dasar-hukum" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">04</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">04</span>
                                         <h2 class="lp-panduan-card-title">Dasar Hukum Pemrosesan</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kami memproses data pribadi Anda berdasarkan dasar hukum berikut sesuai UU PDP Indonesia:
@@ -355,7 +356,7 @@ onUnmounted(() => {
 
                                     <!-- 5. Penyimpanan & Retensi Data -->
                                     <article id="penyimpanan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">05</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">05</span>
                                         <h2 class="lp-panduan-card-title">Penyimpanan & Retensi Data</h2>
                                         <ul class="lp-panduan-bullets">
                                             <li><i class="fa-solid fa-circle-check"></i><span><strong>Lokasi penyimpanan:</strong> Server berlokasi di Indonesia dan/atau wilayah dengan standar perlindungan data setara.</span></li>
@@ -366,7 +367,7 @@ onUnmounted(() => {
 
                                     <!-- 6. Berbagi Data -->
                                     <article id="berbagi-data" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">06</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">06</span>
                                         <h2 class="lp-panduan-card-title">Berbagi & Pengungkapan Data</h2>
                                         <p class="lp-panduan-card-intro">Kami tidak menjual data pribadi Anda kepada pihak mana pun. Kami hanya dapat membagikan data dalam situasi berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -379,7 +380,7 @@ onUnmounted(() => {
 
                                     <!-- 7. Hak Pengguna -->
                                     <article id="hak-pengguna" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">07</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">07</span>
                                         <h2 class="lp-panduan-card-title">Hak Pengguna (Sesuai UU PDP)</h2>
                                         <p class="lp-panduan-card-intro">Sebagai pengguna, Anda memiliki hak-hak berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -398,7 +399,7 @@ onUnmounted(() => {
 
                                     <!-- 8. Keamanan Data -->
                                     <article id="keamanan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">08</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">08</span>
                                         <h2 class="lp-panduan-card-title">Keamanan Data</h2>
                                         <p class="lp-panduan-card-intro">Kami menerapkan langkah-langkah keamanan untuk melindungi data Anda:</p>
                                         <ul class="lp-panduan-bullets">
@@ -412,7 +413,7 @@ onUnmounted(() => {
 
                                     <!-- 9. Layanan Pihak Ketiga -->
                                     <article id="pihak-ketiga" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">09</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">09</span>
                                         <h2 class="lp-panduan-card-title">Layanan Pihak Ketiga</h2>
                                         <p class="lp-panduan-card-intro">Aplikasi kami menggunakan layanan pihak ketiga berikut:</p>
                                         <ul class="lp-panduan-bullets">
@@ -427,7 +428,7 @@ onUnmounted(() => {
 
                                     <!-- 10. Privasi Anak -->
                                     <article id="data-anak" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">10</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">10</span>
                                         <h2 class="lp-panduan-card-title">Privasi Anak</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kasir UMKM by MaccaPOS tidak ditujukan untuk anak-anak di bawah usia 18 tahun. Kami tidak
@@ -439,7 +440,7 @@ onUnmounted(() => {
 
                                     <!-- 11. Perubahan Kebijakan -->
                                     <article id="perubahan" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">11</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">11</span>
                                         <h2 class="lp-panduan-card-title">Perubahan Kebijakan Privasi</h2>
                                         <p class="lp-panduan-card-intro">
                                             Kami dapat memperbarui kebijakan ini dari waktu ke waktu. Perubahan signifikan akan diberitahukan melalui:
@@ -455,7 +456,7 @@ onUnmounted(() => {
 
                                     <!-- 12. Kontak -->
                                     <article id="kontak" class="lp-panduan-card scroll-mt-28 wow fadeInUp">
-                                        <span class="lp-panduan-card-num">12</span>
+                                        <span class="lp-panduan-card-num" aria-hidden="true">12</span>
                                         <h2 class="lp-panduan-card-title">Kontak Kami</h2>
                                         <p class="lp-panduan-card-intro">
                                             Jika Anda memiliki pertanyaan, keluhan, atau ingin menggunakan hak-hak Anda
@@ -491,6 +492,7 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </section>
+                </main>
 
                 <LandingFooter :assets-base="buyerAssetsBase" />
             </div>

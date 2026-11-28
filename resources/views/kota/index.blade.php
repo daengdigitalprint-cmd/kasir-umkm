@@ -105,6 +105,7 @@
 @endsection
 
 @section('content')
+<main id="konten">
     <div class="kt-page">
         <div class="kt-wrap">
             <nav class="crumbs" aria-label="Breadcrumb">
@@ -231,4 +232,5 @@
             </div>
         </div>
     </div>
+</main>
 @endsection

@@ -152,6 +152,7 @@
 @endsection
 
 @section('content')
+<main id="konten">
     <section class="tb-hero">
         <div class="wrap">
             <nav class="crumbs" aria-label="Breadcrumb">
@@ -286,4 +287,5 @@
             </p>
         </div>
     </section>
+</main>
 @endsection

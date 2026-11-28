@@ -117,6 +117,7 @@
         .alt-table td.us { background: #faf9ff; font-weight: 600; }
         .alt-table tr:last-child td, .alt-table tr:last-child th { border-bottom: 0; }
         .alt-source { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+        .alt-source a { text-decoration: underline; text-underline-offset: 2px; }
 
         .alt-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
         @media (min-width: 720px) { .alt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -154,6 +155,7 @@
 @endsection
 
 @section('content')
+<main id="konten">
     <section class="alt-hero">
         <div class="wrap">
             <nav class="crumbs" aria-label="Breadcrumb">
@@ -333,4 +335,5 @@
             </p>
         </div>
     </section>
+</main>
 @endsection
