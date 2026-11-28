@@ -90,6 +90,7 @@ class CashierPinService
             'owner' => 'Pemilik (Owner)',
             'barber' => 'Barber',
             'staff' => 'Karyawan',
+            'courier' => 'Kurir',
             default => $role ?? 'Anggota tim',
         };
     }

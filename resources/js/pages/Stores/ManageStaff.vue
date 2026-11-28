@@ -9,7 +9,7 @@ import { ref, watch, computed } from 'vue';
 import { confirmDialog, toastSuccess, toastError } from '@/lib/swal';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
-type StoreRole = 'admin' | 'manager' | 'cashier' | 'kitchen' | 'warehouse' | 'owner' | 'barber' | 'staff';
+type StoreRole = 'admin' | 'manager' | 'cashier' | 'kitchen' | 'warehouse' | 'owner' | 'barber' | 'staff' | 'courier';
 
 interface TeamMember {
     id: number;
@@ -48,7 +48,7 @@ const canShowOwnerOption = computed(() => canAssignOwner.value || isSuperAdmin.v
 const activeTab = ref<'karyawan' | 'izin'>('karyawan');
 
 // --- Form buat akun baru ---
-const PIN_ROLES: StoreRole[] = ['cashier', 'kitchen', 'warehouse', 'barber', 'staff'];
+const PIN_ROLES: StoreRole[] = ['cashier', 'kitchen', 'warehouse', 'barber', 'staff', 'courier'];
 const pinModeOn = computed(() => String((page.props as { cashier_login_mode?: string }).cashier_login_mode ?? 'email') === 'pin');
 
 const showCreateForm = ref(false);
@@ -170,6 +170,7 @@ function roleLabel(role: string): string {
         owner: 'Pemilik (Owner)',
         barber: 'Barber',
         staff: 'Karyawan',
+        courier: 'Kurir',
     };
     return map[role] ?? role;
 }
@@ -183,6 +184,7 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
     warehouse: 'Stok, transfer, stok opname, dan pembelian. Tidak melihat HPP dan laporan keuangan.',
     barber: 'Melayani antrean dan transaksi layanan.',
     staff: 'Hanya absen, riwayat kehadiran, pengajuan cuti/lembur, dan slip gaji sendiri.',
+    courier: 'Hanya Tugas Antar: melihat alamat tujuan, menandai sampai, dan mengunggah foto bukti terima.',
     owner: 'Pemilik usaha: semua outlet di grup, laporan, dan langganan.',
 };
 function roleDescription(role: string): string {
@@ -194,6 +196,7 @@ const sharedFlag = (key: string) => Boolean((page.props as Record<string, unknow
 const kitchenRelevant = computed(() => sharedFlag('fnb_enabled') || sharedFlag('kitchen_queue_enabled'));
 const barberRelevant = computed(() => sharedFlag('barbershop_enabled'));
 const staffRelevant = computed(() => sharedFlag('attendance_enabled'));
+const courierRelevant = computed(() => sharedFlag('delivery_enabled'));
 
 const baseRoles = computed<StoreRole[]>(() => {
     const roles: StoreRole[] = ['admin', 'manager', 'cashier'];
@@ -201,6 +204,7 @@ const baseRoles = computed<StoreRole[]>(() => {
     roles.push('warehouse');
     if (barberRelevant.value) roles.push('barber');
     if (staffRelevant.value) roles.push('staff');
+    if (courierRelevant.value) roles.push('courier');
     return roles;
 });
 

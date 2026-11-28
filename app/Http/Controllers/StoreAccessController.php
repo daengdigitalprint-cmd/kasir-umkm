@@ -56,7 +56,7 @@ class StoreAccessController extends Controller
     {
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'role' => ['required', 'string', 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff'],
+            'role' => ['required', 'string', 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff,courier'],
         ]);
 
         $actor = $request->user();
@@ -136,10 +136,10 @@ class StoreAccessController extends Controller
                 'required', 'string',
                 $loginMethod === 'pin'
                     ? Rule::in(User::PIN_ONLY_ROLES)
-                    : 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff',
+                    : 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff,courier',
             ],
         ], [
-            'role.in' => 'Akun PIN hanya untuk peran Kasir, Dapur, Admin gudang, Barber, atau Karyawan.',
+            'role.in' => 'Akun PIN hanya untuk peran Kasir, Dapur, Admin gudang, Barber, Karyawan, atau Kurir.',
             'pin.digits_between' => 'PIN harus 4–6 angka.',
             'phone.regex' => 'Nomor HP hanya boleh berisi angka.',
         ]);
@@ -181,6 +181,7 @@ class StoreAccessController extends Controller
                 'role' => match ($validated['role']) {
                     'admin' => 'admin',
                     User::STAFF_ROLE => User::STAFF_ROLE,
+                    User::COURIER_ROLE => User::COURIER_ROLE,
                     default => 'cashier',
                 },
                 'is_active' => true,
@@ -230,7 +231,7 @@ class StoreAccessController extends Controller
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[0-9+\s\-()]{6,30}$/'],
             'pin' => ['nullable', 'digits_between:4,6'],
-            'role' => ['required', 'string', 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff'],
+            'role' => ['required', 'string', 'in:admin,manager,cashier,kitchen,warehouse,owner,barber,staff,courier'],
         ], [
             'pin.digits_between' => 'PIN harus 4–6 angka.',
             'phone.regex' => 'Nomor HP hanya boleh berisi angka.',
@@ -380,7 +381,7 @@ class StoreAccessController extends Controller
         return back()->with('success', 'Anggota dihapus: '.$user->email);
     }
 
-    private const PERMISSION_ROLES = ['admin', 'manager', 'cashier', 'kitchen', 'warehouse', 'owner', 'barber', 'staff'];
+    private const PERMISSION_ROLES = ['admin', 'manager', 'cashier', 'kitchen', 'warehouse', 'owner', 'barber', 'staff', 'courier'];
 
     /** Daftar menu dan hak akses per role untuk toko aktif. */
     public function menuPermissions()

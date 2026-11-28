@@ -41,6 +41,11 @@ class DashboardController extends Controller
             ]);
         }
 
+        // Kurir hanya memakai Tugas Antar.
+        if ($user->isCourier()) {
+            return redirect()->route('courier.index');
+        }
+
         // Karyawan hanya memakai Absensi: langsung ke sana, tanpa data penjualan toko.
         // Bila modul Absensi belum aktif, tampilkan pesan saja (tidak dialihkan ke halaman
         // langganan/pengaturan yang memang tertutup untuk peran ini).

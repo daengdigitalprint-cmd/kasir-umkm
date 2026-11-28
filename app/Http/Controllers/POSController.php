@@ -234,7 +234,7 @@ class POSController extends Controller
             'delivery' => DeliveryFeatures::enabled($store) ? [
                 'enabled' => true,
                 'default_fee' => DeliveryFeatures::defaultFee($store),
-                'couriers' => DeliveryFeatures::courierNames($store),
+                'couriers' => DeliveryFeatures::assignableCourierNames($store),
             ] : ['enabled' => false, 'default_fee' => 0, 'couriers' => []],
             // F8: saran tambahan menu (pemicu → yang ditawarkan); kosong bila modul mati.
             'upsellMap' => \App\Support\UpsellSuggestions::map($store),

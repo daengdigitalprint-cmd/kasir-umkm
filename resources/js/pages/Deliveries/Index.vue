@@ -14,10 +14,12 @@ import {
     CircleDollarSign,
     Copy,
     ExternalLink,
+    ImageIcon,
     Link2,
     MapPin,
     MessageCircle,
     Package,
+    Pencil,
     Settings2,
     Smartphone,
     Wallet,
@@ -49,6 +51,20 @@ interface OrderRow {
     created_at: string | null;
     dispatched_at: string | null;
     delivered_at: string | null;
+    /** Foto bukti paket diterima yang diunggah kurir. */
+    proof_url: string | null;
+    /** COD lewat kurir: tunai di kurir, transfer menunggu dicek, atau sudah beres. */
+    cod_status: 'cash_held' | 'transfer_claimed' | 'settled' | null;
+    cod_amount: number | null;
+    cod_collected_by: string | null;
+}
+
+interface CourierCash {
+    courier_id: number;
+    name: string;
+    orders: number;
+    total: number;
+    items: { id: number; number: string | null; recipient_name: string | null; amount: number; collected_at: string | null }[];
 }
 
 const props = defineProps<{
@@ -58,10 +74,14 @@ const props = defineProps<{
     labels: Record<Status, string>;
     /** Nama-nama kurir toko dari pengaturan. Kosong = pengantaran hanya berketerangan "Kurir toko". */
     couriers: string[];
+    /** Nama akun berperan Kurir (Tim & Akses): ikut jadi pilihan dan melihat tugasnya di halaman kurir. */
+    courierAccounts?: string[];
+    /** Uang tunai COD yang masih di kurir, per kurir (menunggu setoran). */
+    courierCash?: CourierCash[];
     enabled: boolean;
     defaultFee: number;
     /** Pemesanan mandiri lewat tautan toko. */
-    selfOrder: { enabled: boolean; url: string };
+    selfOrder: { enabled: boolean; url: string; slug: string; base: string };
     /** Sampul, logo, dan banner halaman pesan antar. */
     appearance?: MenuAppearance;
     canManage: boolean;
@@ -237,7 +257,85 @@ function saveSettings() {
 }
 
 /** Pilihan kurir per pesanan: kurir yang sudah ditugaskan tetap tampil walau namanya dihapus dari daftar. */
-const courierOptions = (o: OrderRow) => (o.courier && !props.couriers.includes(o.courier) ? [...props.couriers, o.courier] : props.couriers);
+const allCouriers = () => {
+    const names = [...props.couriers];
+    for (const name of props.courierAccounts ?? []) {
+        if (!names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+    }
+    return names;
+};
+const courierOptions = (o: OrderRow) => {
+    const names = allCouriers();
+    return o.courier && !names.includes(o.courier) ? [...names, o.courier] : names;
+};
+
+// ── Ubah tautan toko (/antar/{slug}) ──
+/** Pesanan yang foto bukti terimanya sedang dilihat (popup), atau null. */
+// ── Setoran tunai COD dari kurir ──
+const settleDialog = ref(false);
+const settleCourier = ref<CourierCash | null>(null);
+const settleReceived = ref<number>(0);
+const settleNotes = ref('');
+const settleSaving = ref(false);
+function openSettle(c: CourierCash) {
+    settleCourier.value = c;
+    settleReceived.value = c.total;
+    settleNotes.value = '';
+    settleDialog.value = true;
+}
+const settleDiff = () => (settleCourier.value ? Math.round((Number(settleReceived.value) || 0) - settleCourier.value.total) : 0);
+function submitSettle() {
+    if (!settleCourier.value) return;
+    settleSaving.value = true;
+    router.post(
+        '/deliveries/courier-settlements',
+        { courier_user_id: settleCourier.value.courier_id, received_amount: Number(settleReceived.value) || 0, notes: settleNotes.value || null },
+        {
+            preserveScroll: true,
+            onSuccess: () => (settleDialog.value = false),
+            onFinish: () => (settleSaving.value = false),
+        },
+    );
+}
+
+const proofOrder = ref<OrderRow | null>(null);
+const proofDialog = ref(false);
+function openProofPhoto(order: OrderRow) {
+    proofOrder.value = order;
+    proofDialog.value = true;
+}
+
+const linkDialog = ref(false);
+const linkSlug = ref(props.selfOrder.slug);
+const linkError = ref('');
+const linkSaving = ref(false);
+/** Pratinjau slug seperti yang akan disimpan server: huruf kecil, angka, tanda hubung. */
+const linkPreview = () =>
+    linkSlug.value
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+function openLinkDialog() {
+    linkSlug.value = props.selfOrder.slug;
+    linkError.value = '';
+    linkDialog.value = true;
+}
+function saveLink() {
+    linkError.value = '';
+    linkSaving.value = true;
+    router.patch(
+        '/deliveries/link',
+        { slug: linkSlug.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => (linkDialog.value = false),
+            onError: (errors) => (linkError.value = errors.slug ?? 'Tautan tidak bisa disimpan.'),
+            onFinish: () => (linkSaving.value = false),
+        },
+    );
+}
 
 const copyLink = () => {
     navigator.clipboard
@@ -329,6 +427,23 @@ const copyLink = () => {
                 </CardContent>
             </Card>
 
+            <!-- Setoran tunai COD dari kurir -->
+            <div v-if="courierCash?.length" class="rounded-2xl border border-amber-300 bg-amber-50/70 px-4 py-3" data-testid="courier-cash">
+                <p class="mb-2 flex items-center gap-2 text-sm font-bold text-amber-900">
+                    <Banknote class="h-4 w-4" /> Uang tunai di kurir — belum disetor
+                </p>
+                <div class="divide-y divide-amber-200">
+                    <div v-for="c in courierCash" :key="c.courier_id" class="flex flex-wrap items-center gap-3 py-2">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-semibold text-slate-900">{{ c.name }}</p>
+                            <p class="text-xs text-slate-600">{{ c.orders }} pesanan COD</p>
+                        </div>
+                        <p class="text-base font-extrabold text-amber-900">Rp{{ fmt(c.total) }}</p>
+                        <Button size="sm" class="rounded-lg" @click="openSettle(c)"><Check class="mr-1 h-4 w-4" /> Terima setoran</Button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Tautan pesan antar untuk dibagikan ke pelanggan -->
             <div v-if="enabled && selfOrder.enabled" class="flex flex-wrap items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-3" data-testid="self-order-link">
                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-violet-600"><Link2 class="h-4 w-4" /></div>
@@ -337,6 +452,9 @@ const copyLink = () => {
                     <p class="truncate font-mono text-sm text-slate-700">{{ selfOrder.url }}</p>
                 </div>
                 <div class="flex gap-2">
+                    <Button v-if="canManage" size="sm" variant="outline" class="rounded-lg bg-white" data-testid="edit-store-link" @click="openLinkDialog">
+                        <Pencil class="mr-1 h-4 w-4" /> Ubah
+                    </Button>
                     <Button size="sm" variant="outline" class="rounded-lg bg-white" @click="copyLink"><Copy class="mr-1 h-4 w-4" /> Salin</Button>
                     <Button size="sm" variant="outline" class="rounded-lg bg-white" as-child>
                         <a :href="selfOrder.url" target="_blank" rel="noopener"><ExternalLink class="mr-1 h-4 w-4" /> Buka</a>
@@ -420,7 +538,14 @@ const copyLink = () => {
                             <span class="text-slate-600">Total <strong class="text-slate-900">Rp{{ fmt(o.transaction?.total ?? 0) }}</strong></span>
                             <span class="text-slate-600">Ongkir Rp{{ fmt(o.delivery_fee) }}</span>
                             <span v-if="o.is_self_order" class="text-slate-600">Bayar: {{ paymentLabel(o.transaction?.payment_method) }}</span>
-                            <span v-if="isUnpaid(o) && o.status !== 'cancelled'" class="rounded bg-red-50 px-2 text-xs font-semibold text-red-700">Belum lunas</span>
+                            <span v-if="o.cod_status === 'transfer_claimed' && isUnpaid(o)" class="rounded bg-blue-50 px-2 text-xs font-semibold text-blue-700">
+                                Pelanggan bilang sudah transfer — cek mutasi lalu Terima pembayaran
+                            </span>
+                            <span v-else-if="isUnpaid(o) && o.status !== 'cancelled'" class="rounded bg-red-50 px-2 text-xs font-semibold text-red-700">Belum lunas</span>
+                            <span v-if="o.cod_status === 'cash_held'" class="rounded bg-amber-100 px-2 text-xs font-semibold text-amber-800">
+                                Tunai di kurir{{ o.cod_collected_by ? ` (${o.cod_collected_by})` : '' }} — belum disetor
+                            </span>
+                            <span v-else-if="o.cod_status === 'settled'" class="rounded bg-emerald-50 px-2 text-xs font-semibold text-emerald-700">COD beres</span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
@@ -441,6 +566,15 @@ const copyLink = () => {
                             <span v-else class="inline-flex items-center gap-2 text-xs text-slate-600" data-testid="courier-label">
                                 <Bike class="h-4 w-4" /> Kurir toko
                             </span>
+                            <button
+                                v-if="o.proof_url"
+                                type="button"
+                                class="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                                data-testid="proof-link"
+                                @click="openProofPhoto(o)"
+                            >
+                                <ImageIcon class="h-3.5 w-3.5" /> Bukti terima
+                            </button>
                             <a v-if="o.whatsapp" :href="waUrl(o)" target="_blank" rel="noopener" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
                                 <MessageCircle class="h-3.5 w-3.5" /> {{ o.phone }}
                             </a>
@@ -499,6 +633,106 @@ const copyLink = () => {
         </div>
 
         <!-- Dialog tolak -->
+        <!-- Terima setoran tunai COD dari kurir -->
+        <Dialog v-model:open="settleDialog">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Terima setoran {{ settleCourier?.name }}</DialogTitle>
+                    <DialogDescription>Hitung uangnya, lalu isi jumlah yang benar-benar diterima. Uang ini masuk ke shift kasir Anda.</DialogDescription>
+                </DialogHeader>
+                <div v-if="settleCourier" class="space-y-3">
+                    <ul class="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
+                        <li v-for="item in settleCourier.items" :key="item.id" class="flex items-center justify-between gap-3 px-3 py-2">
+                            <span class="min-w-0 truncate">
+                                {{ item.recipient_name || 'Penerima' }} <span class="font-mono text-xs text-slate-400">{{ item.number }}</span>
+                            </span>
+                            <span class="shrink-0 font-semibold">Rp{{ fmt(item.amount) }}</span>
+                        </li>
+                    </ul>
+                    <p class="flex justify-between text-sm">
+                        <span class="text-slate-600">Seharusnya</span><strong>Rp{{ fmt(settleCourier.total) }}</strong>
+                    </p>
+                    <div class="space-y-1">
+                        <Label for="settle-received">Uang diterima</Label>
+                        <input
+                            id="settle-received"
+                            v-model.number="settleReceived"
+                            type="number"
+                            min="0"
+                            step="500"
+                            inputmode="numeric"
+                            class="h-10 w-full rounded-lg border border-slate-200 px-3 text-base font-semibold"
+                        />
+                        <p v-if="settleDiff() < 0" class="text-sm font-semibold text-red-600">Kurang Rp{{ fmt(Math.abs(settleDiff())) }} — selisih dicatat atas nama kurir.</p>
+                        <p v-else-if="settleDiff() > 0" class="text-sm font-semibold text-blue-700">Lebih Rp{{ fmt(settleDiff()) }}.</p>
+                    </div>
+                    <div class="space-y-1">
+                        <Label for="settle-notes">Catatan (opsional)</Label>
+                        <input id="settle-notes" v-model="settleNotes" type="text" maxlength="500" class="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" class="rounded-lg" @click="settleDialog = false">Batal</Button>
+                    <Button class="rounded-lg" :disabled="settleSaving" @click="submitSettle">Terima Rp{{ fmt(Number(settleReceived) || 0) }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Popup foto bukti terima dari kurir -->
+        <Dialog v-model:open="proofDialog">
+            <DialogContent class="sm:max-w-lg" data-testid="proof-popup">
+                <DialogHeader>
+                    <DialogTitle>Bukti terima</DialogTitle>
+                    <DialogDescription>
+                        {{ proofOrder?.recipient_name || 'Penerima' }}<template v-if="proofOrder?.courier"> · kurir {{ proofOrder.courier }}</template
+                        ><template v-if="proofOrder?.delivered_at"> · sampai {{ time(proofOrder.delivered_at) }}</template>
+                    </DialogDescription>
+                </DialogHeader>
+                <img
+                    v-if="proofOrder?.proof_url"
+                    :src="proofOrder.proof_url"
+                    alt="Foto bukti paket diterima"
+                    class="max-h-[70vh] w-full rounded-lg bg-slate-900 object-contain"
+                />
+            </DialogContent>
+        </Dialog>
+
+        <!-- Ubah tautan toko -->
+        <Dialog v-model:open="linkDialog">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Ubah tautan toko</DialogTitle>
+                    <DialogDescription>Tautan ini yang dibagikan ke pelanggan untuk pesan antar. Tautan lama tetap dialihkan ke yang baru.</DialogDescription>
+                </DialogHeader>
+                <div class="space-y-2">
+                    <Label for="store-link-slug">Nama tautan</Label>
+                    <div class="flex items-center overflow-hidden rounded-lg border border-slate-200 focus-within:border-violet-400">
+                        <span class="shrink-0 bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-500">/antar/</span>
+                        <input
+                            id="store-link-slug"
+                            v-model="linkSlug"
+                            type="text"
+                            maxlength="60"
+                            autocomplete="off"
+                            class="h-9 min-w-0 flex-1 border-0 px-2 font-mono text-sm outline-none focus:ring-0"
+                            @keydown.enter.prevent="saveLink"
+                        />
+                    </div>
+                    <p class="break-all text-xs text-slate-500">
+                        Menjadi: <span class="font-mono text-slate-700">{{ selfOrder.base }}{{ linkPreview() || '…' }}</span>
+                    </p>
+                    <p class="text-xs text-slate-500">Huruf kecil, angka, dan tanda hubung. 3–60 karakter.</p>
+                    <p v-if="linkError" class="text-sm font-medium text-red-600" role="alert">{{ linkError }}</p>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" class="rounded-lg" @click="linkDialog = false">Batal</Button>
+                    <Button class="rounded-lg" :disabled="linkSaving || linkPreview().length < 3 || linkPreview() === selfOrder.slug" @click="saveLink">
+                        Simpan tautan
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
         <Dialog v-model:open="rejectDialog">
             <DialogContent class="sm:max-w-[440px]">
                 <DialogHeader>

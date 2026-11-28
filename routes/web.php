@@ -689,11 +689,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('laundry-orders.cancel')
         ->middleware(['store.active', 'role.pos']);
 
+    // Kurir: Tugas Antar (lihat tujuan, mulai antar, sampai + foto bukti terima)
+    Route::middleware(['store.active', 'menu:courier'])->group(function () {
+        Route::get('kurir', [App\Http\Controllers\CourierController::class, 'index'])->name('courier.index');
+        Route::post('kurir/{deliveryOrder}/ambil', [App\Http\Controllers\CourierController::class, 'claim'])->name('courier.claim');
+        Route::post('kurir/{deliveryOrder}/berangkat', [App\Http\Controllers\CourierController::class, 'depart'])->name('courier.depart');
+        Route::post('kurir/{deliveryOrder}/sampai', [App\Http\Controllers\CourierController::class, 'arrive'])->name('courier.arrive');
+    });
+
     // F10 Pengantaran (Pesanan Antar mandiri)
     Route::middleware(['store.active', 'role.pos'])->group(function () {
         Route::get('deliveries', [App\Http\Controllers\DeliveryOrderController::class, 'index'])->name('deliveries.index');
         Route::post('deliveries/settings', [App\Http\Controllers\DeliveryOrderController::class, 'settings'])->name('deliveries.settings');
         Route::post('deliveries/appearance', [App\Http\Controllers\DeliveryOrderController::class, 'appearance'])->name('deliveries.appearance');
+        Route::patch('deliveries/link', [App\Http\Controllers\DeliveryOrderController::class, 'updateLink'])->name('deliveries.link');
+        Route::post('deliveries/courier-settlements', [App\Http\Controllers\DeliveryOrderController::class, 'settleCourier'])->name('deliveries.courier-settlements');
         Route::patch('deliveries/{deliveryOrder}/status', [App\Http\Controllers\DeliveryOrderController::class, 'updateStatus'])->name('deliveries.status');
         Route::patch('deliveries/{deliveryOrder}/courier', [App\Http\Controllers\DeliveryOrderController::class, 'assignCourier'])->name('deliveries.courier');
         // Pesanan dari tautan pesan antar: terima / tolak / catat pembayaran.

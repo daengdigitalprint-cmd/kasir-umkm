@@ -29,7 +29,11 @@ class GuestDeliveryController extends Controller
     /** Halaman menu pesan antar. URL: /antar/{slug toko} */
     public function show(string $slug)
     {
-        $store = Store::query()->where('slug', $slug)->firstOrFail();
+        [$store, $moved] = \App\Support\StoreLink::resolve($slug);
+        abort_if($store === null, 404);
+        if ($moved) {
+            return redirect()->to('/antar/'.$store->slug, 301);
+        }
 
         if ($inactive = $this->inactivePage($store)) {
             return $inactive;
@@ -58,7 +62,11 @@ class GuestDeliveryController extends Controller
     /** Halaman status pesanan antar. URL: /antar/{slug}/status/{statusToken} */
     public function status(string $slug, string $statusToken)
     {
-        $store = Store::query()->where('slug', $slug)->firstOrFail();
+        [$store, $moved] = \App\Support\StoreLink::resolve($slug);
+        abort_if($store === null, 404);
+        if ($moved) {
+            return redirect()->to('/antar/'.$store->slug.'/status/'.$statusToken, 301);
+        }
 
         if (! $store->is_active) {
             return Inertia::render('ScanMeja/Guest/StoreInactive');
@@ -113,7 +121,8 @@ class GuestDeliveryController extends Controller
             'address.min' => 'Alamat pengantaran terlalu singkat. Tulis lengkap dengan patokan.',
         ]);
 
-        $store = Store::query()->where('slug', $validated['store_slug'])->first();
+        // Halaman yang masih terbuka saat tautan toko diganti mengirim slug lama: tetap dikenali.
+        [$store] = \App\Support\StoreLink::resolve($validated['store_slug']);
 
         if (! $store || ! $store->is_active || ! DeliveryFeatures::selfOrderEnabled($store)) {
             return response()->json(['error' => 'Pesan antar sedang tidak tersedia untuk toko ini.'], 403);

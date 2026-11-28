@@ -72,6 +72,45 @@ final class DeliveryFeatures
     }
 
     /**
+     * Akun berperan Kurir di toko ini (login PIN/email, membuka halaman Tugas Antar).
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public static function courierAccounts(Store|int $store): \Illuminate\Support\Collection
+    {
+        $storeId = $store instanceof Store ? $store->id : $store;
+
+        return User::query()
+            ->where('is_active', true)
+            ->whereIn('id', fn ($sub) => $sub->select('user_id')->from('store_user')
+                ->where('store_id', $storeId)->where('role', User::COURIER_ROLE))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /** ID akun kurir toko yang namanya sama (tanpa membedakan huruf besar/kecil), atau null. */
+    public static function courierAccountId(int $storeId, ?string $name): ?int
+    {
+        $name = self::cleanCourierName($name);
+        if ($name === null) {
+            return null;
+        }
+
+        return self::courierAccounts($storeId)
+            ->first(fn (User $u) => mb_strtolower(trim($u->name)) === mb_strtolower($name))?->id;
+    }
+
+    /**
+     * Pilihan kurir saat menugaskan pengantaran: nama dari pengaturan + nama akun kurir.
+     *
+     * @return list<string>
+     */
+    public static function assignableCourierNames(Store $store): array
+    {
+        return self::normalizeCourierNames([...self::courierNames($store), ...self::courierAccounts($store)->pluck('name')->all()]);
+    }
+
+    /**
      * Rapikan daftar nama kurir: buang kosong, samakan spasi, hilangkan duplikat
      * (tanpa membedakan huruf besar/kecil), batasi jumlah dan panjangnya.
      *

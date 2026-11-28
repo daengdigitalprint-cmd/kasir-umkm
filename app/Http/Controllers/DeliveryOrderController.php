@@ -7,6 +7,7 @@ use App\Models\CashShift;
 use App\Models\DeliveryOrder;
 use App\Models\QueueEntry;
 use App\Models\Transaction;
+use App\Support\CourierCod;
 use App\Support\CustomerSegments;
 use App\Support\DeliveryFeatures;
 use App\Support\KitchenOrders;
@@ -49,6 +50,7 @@ class DeliveryOrderController extends Controller
                 'transaction:id,transaction_number,total_amount,payment_status,payment_method,payment_details,created_at',
                 'transaction.items:id,transaction_id,product_name,quantity,modifiers',
                 'courier:id,name',
+                'collectedBy:id,name',
             ])
             ->when($status === 'active', fn ($q) => $q->whereIn('status', [DeliveryOrder::STATUS_PREPARING, DeliveryOrder::STATUS_ON_THE_WAY]))
             ->when($status !== 'active', fn ($q) => $q->where('status', $status))
@@ -87,6 +89,10 @@ class DeliveryOrderController extends Controller
                 'created_at' => $d->created_at?->toIso8601String(),
                 'dispatched_at' => $d->dispatched_at?->toIso8601String(),
                 'delivered_at' => $d->delivered_at?->toIso8601String(),
+                'proof_url' => $d->proofPhotoUrl(),
+                'cod_status' => $d->cod_status,
+                'cod_amount' => $d->cod_amount !== null ? (float) $d->cod_amount : null,
+                'cod_collected_by' => $d->collectedBy?->name,
             ]),
             'filters' => ['status' => $status],
             'counts' => [
@@ -97,16 +103,22 @@ class DeliveryOrderController extends Controller
             'labels' => DeliveryOrder::LABELS,
             // Nama-nama kurir toko (tanpa akun). Kosong = pengantaran hanya berketerangan "Kurir toko".
             'couriers' => DeliveryFeatures::courierNames($store),
+            // Akun berperan Kurir (Tim & Akses): ikut jadi pilihan saat menugaskan, dan melihat tugasnya di /kurir.
+            'courierAccounts' => DeliveryFeatures::courierAccounts($store)->pluck('name')->values()->all(),
             'enabled' => DeliveryFeatures::enabled($store),
             'defaultFee' => DeliveryFeatures::defaultFee($store),
             'selfOrder' => [
                 'enabled' => (bool) ($store->settings['delivery_self_order_enabled'] ?? false),
                 'url' => DeliveryFeatures::publicUrl($store),
+                'slug' => $store->slug,
+                'base' => url('/antar').'/',
             ],
             // Sampul, logo, dan banner halaman pesan antar (sama dengan menu digital Scan Meja).
             'appearance' => ScanMejaAppearance::forStore($store),
             'canManage' => $user->canManageStoreSettings(),
             'currentUserId' => $user->id,
+            // Uang tunai COD yang masih di kurir, per kurir: kasir menerimanya lewat "Terima setoran".
+            'courierCash' => CourierCod::pendingSettlements($store),
         ]);
     }
 
@@ -152,11 +164,14 @@ class DeliveryOrderController extends Controller
             return back()->withErrors(['courier_name' => 'Pengantaran sudah selesai/dibatalkan.']);
         }
 
-        // Kurir cukup nama. Tautan ke akun pengguna (data lama) dilepas agar tidak tampil ganda.
+        // Kurir cukup nama. Bila namanya milik akun berperan Kurir, model menautkannya ke akun itu
+        // (DeliveryOrder::booted) supaya tugasnya muncul di halaman kurir; selain itu tautan dilepas.
         $deliveryOrder->update([
             'courier_name' => DeliveryFeatures::cleanCourierName($validated['courier_name'] ?? null),
-            'courier_user_id' => null,
         ]);
+        if ($deliveryOrder->courier_name === null && $deliveryOrder->courier_user_id !== null) {
+            $deliveryOrder->update(['courier_user_id' => null]);
+        }
 
         return back()->with('success', 'Kurir diperbarui.');
     }
@@ -263,8 +278,54 @@ class DeliveryOrderController extends Controller
         ]);
 
         $this->syncQueueEntries($transaction, 'completed');
+        CourierCod::markTransferVerified($deliveryOrder);
 
         return back()->with('success', 'Pembayaran pesanan '.($deliveryOrder->recipient_name ?: $transaction->transaction_number).' berhasil dicatat.');
+    }
+
+    /** Terima setoran tunai COD seorang kurir ke shift kas kasir yang sedang buka. */
+    public function settleCourier(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'courier_user_id' => ['required', 'integer'],
+            'received_amount' => ['required', 'numeric', 'min:0', 'max:1000000000'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'received_amount.required' => 'Isi jumlah uang yang diterima dari kurir.',
+        ]);
+
+        $user = $request->user();
+        $store = $user->store;
+
+        $shift = CashShift::query()
+            ->where('store_id', $store->id)
+            ->where('user_id', $user->id)
+            ->whereNull('closed_at')
+            ->first();
+        if (! $shift) {
+            return back()->with('error', 'Buka shift kasir terlebih dahulu untuk menerima setoran kurir.');
+        }
+
+        $settlement = CourierCod::settle(
+            $store,
+            (int) $validated['courier_user_id'],
+            $user,
+            $shift,
+            (float) $validated['received_amount'],
+            $validated['notes'] ?? null,
+        );
+
+        $fmt = fn (float $n) => 'Rp'.number_format($n, 0, ',', '.');
+        $diff = (float) $settlement->difference;
+        $message = 'Setoran '.($settlement->courier_name ?? 'kurir').' diterima: '.$fmt((float) $settlement->received_amount).' ('.$settlement->order_count.' pesanan).';
+        if ($diff < 0) {
+            return back()->with('warning', $message.' Kurang '.$fmt(abs($diff)).' dari seharusnya — selisih tercatat.');
+        }
+        if ($diff > 0) {
+            $message .= ' Lebih '.$fmt($diff).'.';
+        }
+
+        return back()->with('success', $message);
     }
 
     /** Saklar modul & ongkir bawaan (admin toko). */
@@ -294,6 +355,19 @@ class DeliveryOrderController extends Controller
         $store->update(['settings' => $settings]);
 
         return back()->with('success', $validated['enabled'] ? 'Pesanan Antar aktif di kasir.' : 'Pesanan Antar dimatikan.');
+    }
+
+    /** Ubah tautan toko (/antar/{slug}). Tautan lama tetap dialihkan ke yang baru. */
+    public function updateLink(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->canManageStoreSettings(), 403);
+
+        $validated = $request->validate(['slug' => ['required', 'string', 'max:120']]);
+
+        $store = $request->user()->store;
+        $slug = \App\Support\StoreLink::change($store, $validated['slug']);
+
+        return back()->with('success', 'Tautan toko diubah menjadi '.url('/antar/'.$slug).'. Tautan lama tetap dialihkan ke sini.');
     }
 
     /**

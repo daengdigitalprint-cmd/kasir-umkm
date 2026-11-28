@@ -19,6 +19,15 @@ class DeliveryOrder extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** COD: kurir sudah menerima tunai dari pelanggan; uangnya belum disetor ke kasir. */
+    public const COD_CASH_HELD = 'cash_held';
+
+    /** COD: pelanggan bilang sudah transfer/QRIS ke toko; kasir perlu mencocokkan mutasi. */
+    public const COD_TRANSFER_CLAIMED = 'transfer_claimed';
+
+    /** COD: uang tunai sudah disetor ke kasir, atau transfer sudah diverifikasi. */
+    public const COD_SETTLED = 'settled';
+
     public const LABELS = [
         self::STATUS_PENDING => 'Menunggu konfirmasi',
         self::STATUS_PREPARING => 'Disiapkan',
@@ -48,6 +57,14 @@ class DeliveryOrder extends Model
         'courier_name',
         'status',
         'notes',
+        'proof_photo_path',
+        'delivered_by_user_id',
+        'cod_status',
+        'cod_method',
+        'cod_amount',
+        'cod_collected_at',
+        'cod_collected_by',
+        'courier_settlement_id',
         'dispatched_at',
         'delivered_at',
         'cancelled_at',
@@ -60,7 +77,26 @@ class DeliveryOrder extends Model
             'dispatched_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'cod_amount' => 'decimal:2',
+            'cod_collected_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Nama kurir yang cocok dengan akun berperan Kurir di toko ini ditautkan ke akunnya,
+        // supaya pengantaran muncul di halaman Tugas Antar kurir tersebut.
+        static::saving(function (DeliveryOrder $order) {
+            if ($order->isDirty('courier_name') && ! $order->isDirty('courier_user_id')) {
+                $order->courier_user_id = \App\Support\DeliveryFeatures::courierAccountId($order->store_id, $order->courier_name);
+            }
+        });
+    }
+
+    /** URL foto bukti paket diterima (diunggah kurir), atau null. */
+    public function proofPhotoUrl(): ?string
+    {
+        return $this->proof_photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->proof_photo_path) : null;
     }
 
     /**
@@ -87,5 +123,16 @@ class DeliveryOrder extends Model
     public function courier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'courier_user_id');
+    }
+
+    /** Kurir yang menerima pembayaran COD dari pelanggan. */
+    public function collectedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cod_collected_by');
+    }
+
+    public function deliveredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'delivered_by_user_id');
     }
 }

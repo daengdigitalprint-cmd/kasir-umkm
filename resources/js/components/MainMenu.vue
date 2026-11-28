@@ -203,6 +203,8 @@ const navigationSource: NavItem[] = [
         hideOnWarehouse: true,
         hideOnOwner: true,
     },
+    // Hanya untuk peran Kurir (menu_key 'courier'); peran lain memakai menu Pengantaran.
+    { name: 'Tugas Antar', href: '/kurir', icon: Bike, menuKey: 'courier', section: 'kasir', deliveryMenu: true },
     {
         name: 'Antrian',
         href: '/queues',

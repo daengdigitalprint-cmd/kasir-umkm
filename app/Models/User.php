@@ -74,10 +74,13 @@ class User extends Authenticatable
     public const PIN_ONLY_EMAIL_DOMAIN = 'pin.kasirumkm.invalid';
 
     /** Peran yang boleh dibuat sebagai akun PIN (tanpa email). */
-    public const PIN_ONLY_ROLES = ['cashier', 'kitchen', 'warehouse', 'barber', 'staff'];
+    public const PIN_ONLY_ROLES = ['cashier', 'kitchen', 'warehouse', 'barber', 'staff', 'courier'];
 
     /** Peran Karyawan: karyawan biasa yang hanya memakai Absensi. */
     public const STAFF_ROLE = 'staff';
+
+    /** Peran Kurir: hanya membuka Tugas Antar (/kurir). */
+    public const COURIER_ROLE = 'courier';
 
     public static function pinOnlyEmailFor(int $storeId): string
     {
@@ -162,6 +165,12 @@ class User extends Authenticatable
     public function isStaff(): bool
     {
         return $this->getRoleForActiveStore() === self::STAFF_ROLE;
+    }
+
+    /** Kurir toko: melihat tugas antar, menandai sampai, dan mengunggah bukti terima. */
+    public function isCourier(): bool
+    {
+        return $this->getRoleForActiveStore() === self::COURIER_ROLE;
     }
 
     /** Teknisi barbershop / salon. */
