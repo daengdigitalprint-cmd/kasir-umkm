@@ -40,6 +40,9 @@ return [
     */
     'google' => [
         'site_verification' => env('GOOGLE_SITE_VERIFICATION'),
+        // Google Tag Manager. Bawaan hanya aktif di produksi agar kunjungan lokal/uji tidak tercatat;
+        // isi GOOGLE_TAG_MANAGER_ID di .env untuk mengganti, atau kosongkan untuk mematikan.
+        'tag_manager_id' => env('GOOGLE_TAG_MANAGER_ID', env('APP_ENV') === 'production' ? 'GTM-NXFZ9T7L' : null),
     ],
 
     /*

@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.google-tag-manager')
     <title>@yield('title', 'Blog — Kasir UMKM by MaccaPOS')</title>
     @yield('meta')
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32.png') }}">

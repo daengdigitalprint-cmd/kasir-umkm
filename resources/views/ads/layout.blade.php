@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    @include('partials.google-tag-manager')
     <title>@yield('title', 'Kasir UMKM by MaccaPOS')</title>
     <meta name="description" content="@yield('description', 'Aplikasi kasir untuk UMKM: catat penjualan, stok, dan laporan dari HP. Cek kecocokannya untuk usaha Anda dalam 1 menit.')">
     {{-- Halaman iklan: tidak ikut diindeks agar tidak bersaing dengan beranda di hasil pencarian. --}}
