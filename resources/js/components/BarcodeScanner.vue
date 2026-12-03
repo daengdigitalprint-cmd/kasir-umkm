@@ -448,7 +448,7 @@ watch(
                     'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
                     showCamera
                         ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                        : 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100',
+                        : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/15',
                 ]"
                 :disabled="!active"
                 :aria-label="showCamera ? 'Matikan kamera pemindai' : 'Aktifkan kamera pemindai'"
@@ -472,7 +472,7 @@ watch(
         <transition name="scanner-slide">
             <div
                 v-if="showCamera"
-                class="mt-3 overflow-hidden rounded-xl border border-teal-200 bg-black shadow-lg"
+                class="mt-3 overflow-hidden rounded-xl border border-primary/30 bg-black shadow-lg"
                 style="max-width: 100%; width: 360px"
                 role="region"
                 aria-label="Tampilan kamera pemindai barcode"
@@ -508,7 +508,7 @@ watch(
                         <p class="text-sm text-red-300">{{ cameraError }}</p>
                         <button
                             type="button"
-                            class="mt-1 rounded-lg bg-teal-600 px-3 py-1 text-xs text-white hover:bg-teal-700"
+                            class="mt-1 rounded-lg bg-primary px-3 py-1 text-xs text-white hover:bg-primary/90"
                             @click="startCamera"
                         >
                             Coba lagi
