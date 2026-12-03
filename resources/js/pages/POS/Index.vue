@@ -3954,7 +3954,7 @@ const sendWhatsAppInvoice = () => {
         lines.push('─'.repeat(28));
 
         const items = Array.isArray(tx.items) ? tx.items : [];
-        for (const item of items) {
+        for (const [itemIndex, item] of items.entries()) {
             const name = String((item as Record<string, unknown>).product_name ?? '');
             const variant = String((item as Record<string, unknown>).variant_name ?? '');
             const qty = Number((item as Record<string, unknown>).quantity ?? 0);
@@ -3962,7 +3962,8 @@ const sendWhatsAppInvoice = () => {
             const total = Number((item as Record<string, unknown>).total_price ?? qty * price);
             const freeQty = Number((item as Record<string, unknown>).free_quantity ?? 0);
 
-            let itemName = name;
+            // Nomor urut di depan tiap item, sama seperti struk cetak.
+            let itemName = `${itemIndex + 1}. ${name}`;
             if (variant) itemName += ` (${variant})`;
             lines.push(itemName);
             lines.push(`  ${qty} x ${fmt(price)} = ${fmt(total)}`);

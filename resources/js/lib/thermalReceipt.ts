@@ -173,7 +173,7 @@ export function buildThermalReceiptInnerHtml(
 
     const rawItems = Array.isArray(tx.items) ? (tx.items as Array<Record<string, unknown>>) : [];
     const itemsHtml = rawItems
-        .map((item) => {
+        .map((item, index) => {
             const name = escapeHtml(String(item.product_name ?? ''));
             const qty = Number(item.quantity ?? 0);
             const unit = formatCurrency(Number(item.unit_price ?? 0));
@@ -193,11 +193,15 @@ export function buildThermalReceiptInnerHtml(
                       )
                       .join('')
                 : '';
+            // Nomor urut di kolom sendiri: baris turunan (tambahan, qty x harga, gratis) tetap sejajar di bawah nama.
             return `<div class="struk-item">
-                <div class="struk-item-name">${name}</div>
-                ${modLines}
-                <div class="struk-item-math"><span>${qty} x ${unit}</span><span class="struk-item-tot">${lineTot}</span></div>
-                ${freeLine}
+                <span class="struk-item-no">${index + 1}.</span>
+                <div class="struk-item-body">
+                    <div class="struk-item-name">${name}</div>
+                    ${modLines}
+                    <div class="struk-item-math"><span>${qty} x ${unit}</span><span class="struk-item-tot">${lineTot}</span></div>
+                    ${freeLine}
+                </div>
             </div>`;
         })
         .join('');
@@ -448,8 +452,10 @@ html, body, header, footer { margin: 0 !important; padding: 0 !important; height
     gap: 6px; margin: 2px 0;
 }
 .struk-small { font-size: ${smallFs}px; }
-.struk-item { margin: 5px 0 6px; }
-.struk-item-name { font-weight: 600; word-wrap: break-word; }
+.struk-item { display: flex; align-items: flex-start; gap: 0.6ch; margin: 5px 0 6px; }
+.struk-item-no { flex: none; font-weight: 600; }
+.struk-item-body { flex: 1 1 auto; min-width: 0; }
+.struk-item-name { font-weight: 600; word-wrap: break-word; overflow-wrap: anywhere; }
 .struk-item-math {
     display: flex; justify-content: space-between; font-size: ${smallFs}px; margin-top: 1px;
 }

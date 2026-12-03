@@ -52,7 +52,7 @@ export function printKitchenTicket(opts: {
         otRaw && ORDER_TYPE_LABELS[otRaw] ? ORDER_TYPE_LABELS[otRaw] : otRaw ? otRaw : '—';
 
     const itemsHtml = opts.items
-        .map((item) => {
+        .map((item, index) => {
             const name = escapeHtml(String(item.product_name ?? ''));
             const q = typeof item.quantity === 'number' ? item.quantity : parseFloat(String(item.quantity));
             const qtyStr = Number.isFinite(q) ? String(q) : String(item.quantity ?? '');
@@ -61,9 +61,13 @@ export function printKitchenTicket(opts: {
                 .filter((m) => m && String(m.label ?? '').trim())
                 .map((m) => `<div class="kot-mod">• ${escapeHtml(String(m.label ?? '').trim())}</div>`)
                 .join('');
+            // Nomor urut di kolom sendiri: jumlah, nama, dan tambahan tetap sejajar di sebelah kanannya.
             return `<div class="kot-item">
-        <div class="kot-item-head"><span class="kot-qty">${escapeHtml(qtyStr)}×</span><span class="kot-name">${name}</span></div>
-        ${modLines}
+        <span class="kot-no">${index + 1}.</span>
+        <div class="kot-item-body">
+          <div class="kot-item-head"><span class="kot-qty">${escapeHtml(qtyStr)}×</span><span class="kot-name">${name}</span></div>
+          ${modLines}
+        </div>
       </div>`;
         })
         .join('');
@@ -168,9 +172,20 @@ export function printKitchenTicket(opts: {
           letter-spacing: 0.04em;
         }
         .kot-item {
+          display: flex;
+          align-items: flex-start;
+          gap: 6px;
           margin: 8px 0;
           padding-bottom: 4px;
           border-bottom: 1px dashed #333;
+        }
+        .kot-no {
+          flex: none;
+          font-weight: 700;
+        }
+        .kot-item-body {
+          flex: 1 1 auto;
+          min-width: 0;
         }
         .kot-item:last-of-type {
           border-bottom: 0;

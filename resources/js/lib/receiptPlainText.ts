@@ -186,23 +186,20 @@ export function buildReceiptPlainLinesFromPosResponse(
     lines.push(rule(w));
 
     const items = Array.isArray(tx.items) ? (tx.items as Array<Record<string, unknown>>) : [];
-    for (const item of items) {
-        const name = String(item.product_name ?? '');
-        for (const chunk of wrapText(name, w)) {
-            lines.push(chunk);
-        }
+    items.forEach((item, index) => {
+        const pad = pushNumberedItemName(lines, index + 1, String(item.product_name ?? ''), w);
         const mods = Array.isArray(item.modifiers)
             ? (item.modifiers as Array<{ label?: string; price?: number }>)
             : [];
         for (const m of mods) {
             const lab = String(m.label ?? '');
-            lines.push(`  + ${lab} (+${formatCurrencyId(Number(m.price ?? 0))})`);
+            lines.push(`${pad}+ ${lab} (+${formatCurrencyId(Number(m.price ?? 0))})`);
         }
         const qty = Number(item.quantity ?? 0);
         const unit = formatCurrencyId(Number(item.unit_price ?? 0));
         const lt = formatCurrencyId(Number(item.total_price ?? 0));
-        lines.push(rowLR(`  ${qty} x ${unit}`, lt, w));
-    }
+        lines.push(rowLR(`${pad}${qty} x ${unit}`, lt, w));
+    });
 
     lines.push(rule(w));
     lines.push(rowLR('Subtotal', formatCurrencyId(Number(tx.subtotal ?? 0)), w));
@@ -353,6 +350,20 @@ function pushWatermark(lines: { push: (...items: string[]) => unknown }, waterma
     }
 }
 
+/**
+ * Nama item dengan nomor urut di depan ("1. Es Kopi Susu"). Nama panjang dibungkus dan baris
+ * lanjutannya menjorok selebar nomor. Mengembalikan jorokan itu untuk baris turunan (tambahan, qty x harga)
+ * supaya tetap sejajar di bawah nama.
+ */
+function pushNumberedItemName(lines: { push: (...items: string[]) => unknown }, no: number, name: string, w: number): string {
+    const prefix = `${no}. `;
+    const pad = ' '.repeat(prefix.length);
+    wrapText(name, w - prefix.length).forEach((chunk, i) => {
+        lines.push(`${i === 0 ? prefix : pad}${chunk}`);
+    });
+    return pad;
+}
+
 function wrapText(text: string, width: number): string[] {
     const words = text.split(/\s+/).filter(Boolean);
     if (words.length === 0) {
@@ -478,22 +489,20 @@ export function buildReceiptPlainLinesFromInvoicePage(
         lines.push(rowLR('Meja/No', tx.table_reference.trim(), w));
     }
     lines.push(rule(w));
-    for (const item of tx.items) {
-        for (const chunk of wrapText(item.product_name, w)) {
-            lines.push(chunk);
-        }
+    tx.items.forEach((item, index) => {
+        const pad = pushNumberedItemName(lines, index + 1, item.product_name, w);
         const mods = item.modifiers ?? [];
         for (const m of mods) {
-            lines.push(`  + ${String(m.label ?? '')} (+${formatCurrencyId(Number(m.price ?? 0))})`);
+            lines.push(`${pad}+ ${String(m.label ?? '')} (+${formatCurrencyId(Number(m.price ?? 0))})`);
         }
         lines.push(
             rowLR(
-                `  ${item.quantity} x ${formatCurrencyId(item.unit_price)}`,
+                `${pad}${item.quantity} x ${formatCurrencyId(item.unit_price)}`,
                 formatCurrencyId(item.total_price),
                 w,
             ),
         );
-    }
+    });
     lines.push(rule(w));
     lines.push(rowLR('Subtotal', formatCurrencyId(tx.subtotal), w));
     if (tx.discount_amount > 0) {
@@ -621,19 +630,24 @@ export function buildKotPlainLines(opts: {
     lines.push('ITEM');
     lines.push(rule(w));
 
-    for (const item of opts.items) {
+    opts.items.forEach((item, index) => {
         const qty = typeof item.quantity === 'number'
             ? item.quantity
             : parseFloat(String(item.quantity));
         const qtyStr = Number.isFinite(qty) ? String(qty) : String(item.quantity ?? '');
-        lines.push(`${qtyStr}x ${String(item.product_name ?? '')}`);
+        // Nomor urut di depan ("1. 2x Nama"); nama panjang dibungkus dan lanjutannya sejajar di bawah nama.
+        const no = `${index + 1}. `;
+        const head = `${no}${qtyStr}x `;
+        wrapText(String(item.product_name ?? ''), w - head.length).forEach((chunk, i) => {
+            lines.push(`${i === 0 ? head : ' '.repeat(head.length)}${chunk}`);
+        });
         if (Array.isArray(item.modifiers)) {
             for (const mod of item.modifiers) {
                 const label = String(mod?.label ?? '').trim();
-                if (label) lines.push(`   > ${label}`);
+                if (label) lines.push(`${' '.repeat(no.length)}   > ${label}`);
             }
         }
-    }
+    });
 
     lines.push(rule(w));
     lines.push(centerLine('Tidak untuk pembayaran', w));

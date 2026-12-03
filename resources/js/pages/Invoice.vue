@@ -382,6 +382,7 @@ const getStatusVariant = (status: string): "default" | "secondary" | "destructiv
                             <table class="w-full border-collapse invoice-items">
                                 <thead>
                                     <tr class="border-b border-gray-200">
+                                        <th class="w-px text-left py-3 pl-4 pr-1 font-semibold text-gray-900">No</th>
                                         <th class="text-left py-3 px-4 font-semibold text-gray-900">Produk</th>
                                         <th class="text-center py-3 px-4 font-semibold text-gray-900">SKU</th>
                                         <th class="text-center py-3 px-4 font-semibold text-gray-900">Qty</th>
@@ -390,7 +391,8 @@ const getStatusVariant = (status: string): "default" | "secondary" | "destructiv
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="item in transaction.items" :key="item.id" class="border-b border-gray-100">
+                                    <tr v-for="(item, itemIndex) in transaction.items" :key="item.id" class="border-b border-gray-100">
+                                        <td class="w-px whitespace-nowrap py-3 pl-4 pr-1 align-top text-sm text-gray-600">{{ itemIndex + 1 }}.</td>
                                         <td class="py-3 px-4">
                                             <div>
                                                 <p class="font-medium text-gray-900">{{ item.product_name }}</p>

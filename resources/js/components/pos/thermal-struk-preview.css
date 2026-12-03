@@ -169,12 +169,27 @@
 }
 
 .thermal-receipt-preview .struk-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6ch;
     margin: 5px 0 6px;
+}
+
+/* Nomor urut item: kolom sendiri agar baris turunan sejajar di bawah nama */
+.thermal-receipt-preview .struk-item-no {
+    flex: none;
+    font-weight: 600;
+}
+
+.thermal-receipt-preview .struk-item-body {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .thermal-receipt-preview .struk-item-name {
     font-weight: 600;
     word-wrap: break-word;
+    overflow-wrap: anywhere;
 }
 
 .thermal-receipt-preview .struk-item-math {

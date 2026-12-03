@@ -65,6 +65,7 @@
     <table>
         <thead>
             <tr>
+                <th style="width: 28px;">No</th>
                 <th>Produk</th>
                 <th class="text-right">Harga</th>
                 <th class="text-right">Qty</th>
@@ -74,6 +75,7 @@
         <tbody>
             @foreach($transaction->items as $item)
             <tr>
+                <td style="vertical-align: top;">{{ $loop->iteration }}.</td>
                 <td>
                     {{ $item->product_name }}
                     @if($item->variant_label)

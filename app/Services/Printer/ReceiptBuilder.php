@@ -42,11 +42,12 @@ class ReceiptBuilder
         $lines[] = str_repeat('-', $this->maxChars);
 
         // ITEMS
-        foreach ($this->transaction->items as $item) {
-            $name = Str::limit($item->product_name, $this->maxChars);
-            $lines[] = $name;
+        foreach ($this->transaction->items->values() as $index => $item) {
+            // Nomor urut di depan nama; baris qty x harga menjorok selebar nomornya.
+            $prefix = ($index + 1).'. ';
+            $lines[] = $prefix.Str::limit($item->product_name, $this->maxChars - strlen($prefix));
 
-            $qtyPrice = $item->quantity.' x '.number_format($item->unit_price, 0, ',', '.');
+            $qtyPrice = str_repeat(' ', strlen($prefix)).$item->quantity.' x '.number_format($item->unit_price, 0, ',', '.');
             $subtotal = number_format($item->total_price, 0, ',', '.');
 
             $lines[] = $this->justifyText($qtyPrice, $subtotal);

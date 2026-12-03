@@ -159,8 +159,9 @@ const getStatusName = (status: string) => {
                         Produk
                     </h4>
                     <div class="rounded-lg border border-slate-200 divide-y divide-slate-100">
-                        <div v-for="item in transaction.items" :key="item.id" class="flex items-start justify-between gap-3 p-3">
-                            <div class="min-w-0">
+                        <div v-for="(item, itemIndex) in transaction.items" :key="item.id" class="flex items-start justify-between gap-3 p-3">
+                            <span class="shrink-0 font-medium tabular-nums text-slate-500">{{ itemIndex + 1 }}.</span>
+                            <div class="min-w-0 flex-1">
                                 <p class="font-medium text-slate-900 truncate">{{ item.product_name }}</p>
                                 <p class="text-xs text-slate-500">{{ formatQuantity(item.quantity) }} x {{ formatCurrency(item.unit_price) }}</p>
                                 <ul v-if="item.modifiers && item.modifiers.length" class="text-xs text-violet-600 mt-0.5">
