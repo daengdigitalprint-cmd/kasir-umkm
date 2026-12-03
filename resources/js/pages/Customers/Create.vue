@@ -14,9 +14,12 @@ interface Props {
         name: string;
         currency: string;
     };
+    wholesaleEnabled?: boolean;
 }
 
-defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+    wholesaleEnabled: false,
+});
 
 const form = useForm({
     name: '',

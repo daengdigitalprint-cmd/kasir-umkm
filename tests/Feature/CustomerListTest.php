@@ -81,3 +81,28 @@ test('pelanggan tanpa transaksi bisa dihapus, yang punya transaksi tidak', funct
     expect(Customer::query()->find($kosong->id))->toBeNull()
         ->and(Customer::query()->find($lama->id))->not->toBeNull();
 });
+
+test('halaman tambah pelanggan bisa dibuka', function () {
+    [, $admin] = customerListStore();
+    $this->actingAs($admin);
+
+    $this->get('/customers/create')->assertOk()->assertInertia(fn ($page) => $page
+        ->component('Customers/Create')
+        ->where('wholesaleEnabled', false));
+});
+
+test('transaksi selesai langsung mencatat kunjungan terakhir pelanggan', function () {
+    [$store, $admin] = customerListStore();
+    $rizky = Customer::query()->create(['store_id' => $store->id, 'name' => 'Rizky']);
+
+    \App\Models\Transaction::query()->create([
+        'store_id' => $store->id, 'user_id' => $admin->id, 'customer_id' => $rizky->id,
+        'status' => 'completed', 'payment_method' => 'cash', 'payment_status' => 'paid',
+        'subtotal' => 40700, 'discount_amount' => 0, 'tax_amount' => 0,
+        'total_amount' => 40700, 'amount_paid' => 40700, 'change_amount' => 0,
+    ]);
+
+    $rizky->refresh();
+    expect($rizky->last_purchase_at)->not->toBeNull()
+        ->and((float) $rizky->last_purchase_amount)->toBe(40700.0);
+});

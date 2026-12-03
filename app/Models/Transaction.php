@@ -91,19 +91,37 @@ class Transaction extends Model
             $transaction->fillDefaultCashAmount();
         });
 
-        static::updating(function ($transaction) {
-            $statusChanged = $transaction->isDirty('status') && $transaction->getOriginal('status') !== 'completed';
-            $completedWithoutVoid = $transaction->status === 'completed' && ! $transaction->is_void;
-
-            if ($statusChanged && $completedWithoutVoid && $transaction->customer_id) {
-                Customer::query()
-                    ->where('id', $transaction->customer_id)
-                    ->update([
-                        'last_purchase_at' => $transaction->completed_at ?? $transaction->freshTimestamp(),
-                        'last_purchase_amount' => $transaction->total_amount,
-                    ]);
+        // Transaksi kasir langsung dibuat berstatus completed — catat kunjungan terakhir pelanggan saat itu juga.
+        static::created(function (Transaction $transaction) {
+            if ($transaction->status === 'completed' && ! $transaction->is_void && $transaction->customer_id) {
+                $transaction->touchCustomerLastPurchase();
             }
         });
+
+        static::updating(function ($transaction) {
+            $becameCompleted = $transaction->isDirty('status') && $transaction->getOriginal('status') !== 'completed';
+            // Pelanggan bisa dikaitkan belakangan (mis. saat open bill dibayar).
+            $customerAttached = $transaction->isDirty('customer_id') && $transaction->customer_id;
+            $completedWithoutVoid = $transaction->status === 'completed' && ! $transaction->is_void;
+
+            if (($becameCompleted || $customerAttached) && $completedWithoutVoid && $transaction->customer_id) {
+                $transaction->touchCustomerLastPurchase();
+            }
+        });
+    }
+
+    /** Perbarui kunjungan & belanja terakhir pelanggan (tidak memundurkan tanggal yang lebih baru). */
+    public function touchCustomerLastPurchase(): void
+    {
+        $at = $this->completed_at ?? $this->created_at ?? $this->freshTimestamp();
+
+        Customer::query()
+            ->where('id', $this->customer_id)
+            ->where(fn ($q) => $q->whereNull('last_purchase_at')->orWhere('last_purchase_at', '<=', $at))
+            ->update([
+                'last_purchase_at' => $at,
+                'last_purchase_amount' => $this->total_amount,
+            ]);
     }
 
     /**

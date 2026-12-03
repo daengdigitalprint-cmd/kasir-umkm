@@ -130,6 +130,7 @@ class CustomerController extends Controller
                 'name' => $store->name,
                 'currency' => $store->currency,
             ],
+            'wholesaleEnabled' => (bool) ($store->settings['wholesale_enabled'] ?? false),
         ]);
     }
 
