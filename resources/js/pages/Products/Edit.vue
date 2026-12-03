@@ -1784,7 +1784,7 @@ const submit = () => {
                                             'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors shrink-0',
                                             showBarcodeScannerEdit
                                                 ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                                                : 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100',
+                                                : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/15',
                                         ]"
                                         :aria-label="showBarcodeScannerEdit ? 'Tutup kamera' : 'Scan via kamera'"
                                         @click="showBarcodeScannerEdit = !showBarcodeScannerEdit"
@@ -1940,7 +1940,7 @@ const submit = () => {
                             </template>
                             <div
                                 v-if="form.has_variants && !form.is_bundle && showVariantBlock"
-                                class="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3 ml-0"
+                                class="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3 ml-0"
                                 :class="!canEditAdvancedFields ? 'pointer-events-none opacity-70' : ''"
                             >
                                 <p
@@ -1952,8 +1952,8 @@ const submit = () => {
                                 </p>
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
-                                        <p class="text-sm font-semibold text-teal-900">Varian</p>
-                                        <p class="text-xs text-teal-800 mt-0.5">
+                                        <p class="text-sm font-semibold text-primary">Varian</p>
+                                        <p class="text-xs text-primary mt-0.5">
                                             Minimal satu baris dengan nama. Mengirim form menyinkronkan stok induk.
                                         </p>
                                     </div>
@@ -1962,10 +1962,10 @@ const submit = () => {
                                         Varian
                                     </Button>
                                 </div>
-                                <div class="overflow-x-auto rounded-lg border border-teal-200/80 bg-white">
+                                <div class="overflow-x-auto rounded-lg border border-primary/20 bg-white">
                                     <table class="w-full text-sm" :class="props.onlinePricesEnabled ? 'min-w-[1230px]' : 'min-w-[900px]'">
                                         <thead>
-                                            <tr class="border-b bg-teal-50/80 text-left text-xs text-teal-900">
+                                            <tr class="border-b bg-primary/10 text-left text-xs text-primary">
                                                 <th class="p-2 font-semibold min-w-[140px]">Nama *</th>
                                                 <th class="p-2 font-semibold w-[100px]">SKU</th>
                                                 <th class="p-2 font-semibold w-[100px]">Barcode</th>
@@ -1984,7 +1984,7 @@ const submit = () => {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr v-for="(row, idx) in variantRows" :key="idx" class="border-b border-teal-100 last:border-0">
+                                            <tr v-for="(row, idx) in variantRows" :key="idx" class="border-b border-primary/10 last:border-0">
                                                 <td class="p-2">
                                                     <Input v-model="row.name" type="text" class="h-9" />
                                                 </td>

@@ -192,7 +192,7 @@ async function save() {
                             v-for="p in presets"
                             :key="p.title"
                             type="button"
-                            class="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                            class="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/15"
                             @click="applyPreset(p)"
                         >
                             {{ p.title }}
@@ -210,7 +210,7 @@ async function save() {
                     <div class="grid gap-2 sm:grid-cols-2">
                         <label
                             class="flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm"
-                            :class="selection === 'single' ? 'border-teal-500 bg-teal-50/60' : 'border-slate-200'"
+                            :class="selection === 'single' ? 'border-primary bg-primary/5' : 'border-slate-200'"
                         >
                             <input v-model="selection" type="radio" value="single" class="mt-0.5" />
                             <span>
@@ -220,7 +220,7 @@ async function save() {
                         </label>
                         <label
                             class="flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm"
-                            :class="selection === 'multiple' ? 'border-teal-500 bg-teal-50/60' : 'border-slate-200'"
+                            :class="selection === 'multiple' ? 'border-primary bg-primary/5' : 'border-slate-200'"
                         >
                             <input v-model="selection" type="radio" value="multiple" class="mt-0.5" />
                             <span>

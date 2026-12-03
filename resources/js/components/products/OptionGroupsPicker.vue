@@ -84,7 +84,7 @@ function summary(group: OptionGroup): string {
                     v-for="g in localGroups"
                     :key="g.id"
                     class="flex items-start gap-3 rounded-lg border p-3"
-                    :class="modelValue.includes(g.id) ? 'border-teal-500 bg-teal-50/50' : 'border-slate-200'"
+                    :class="modelValue.includes(g.id) ? 'border-primary bg-primary/5' : 'border-slate-200'"
                 >
                     <input
                         :id="`option-group-${g.id}`"
