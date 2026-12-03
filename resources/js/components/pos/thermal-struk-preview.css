@@ -2,6 +2,8 @@
 .thermal-receipt-preview {
     display: flex;
     justify-content: center;
+    /* Kertas setinggi isinya; tanpa ini kertas dipendekkan setinggi kotak dan isi struk tumpah keluar kertas */
+    align-items: flex-start;
     background: #e2e8f0;
     padding: 1.5rem 1rem;
     border-radius: 0.5rem;
