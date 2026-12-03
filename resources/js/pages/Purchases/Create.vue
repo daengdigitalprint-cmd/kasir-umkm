@@ -522,6 +522,29 @@ function moveHighlight(delta: number) {
     highlightIndex.value = (highlightIndex.value + delta + len) % len;
 }
 
+// --- Pilihan yang dicatat: pembelian produk atau biaya ---
+const ENTRY_MODES = [
+    { key: 'product', label: 'Produk / Barang', desc: 'Menambah stok' },
+    { key: 'charge', label: 'Biaya', desc: 'Ongkir, parkir, dll.' },
+] as const;
+const entryMode = ref<'product' | 'charge'>('product');
+
+/** Produk → fokus ke kotak cari; Biaya → form biaya langsung muncul. */
+async function setEntryMode(mode: 'product' | 'charge') {
+    entryMode.value = mode;
+    if (mode === 'charge') {
+        if (chargeDrafts.value.length === 0) {
+            await addChargeLine('');
+        } else {
+            await nextTick();
+            document.querySelector<HTMLInputElement>(`[data-charge-name="${chargeDrafts.value.length - 1}"]`)?.focus();
+        }
+        return;
+    }
+    await nextTick();
+    searchBox.value?.focus();
+}
+
 // --- Biaya tambahan (ongkir, kuli, dll.) ---
 async function addChargeLine(name: string) {
     chargeDrafts.value.push({ name, amount: '', amount_text: '', notes: '' });
@@ -931,7 +954,7 @@ const serverErrors = computed(() => {
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-white">2</span>
                             <div class="min-w-0 flex-1">
                                 <h2 class="text-base font-bold leading-tight text-slate-900">Barang apa saja yang dibeli?</h2>
-                                <p class="text-xs text-slate-500">Ketik nama barang lalu pilih. Untuk ongkir, parkir, dll. klik tombol + Biaya.</p>
+                                <p class="text-xs text-slate-500">Pilih Produk untuk barang yang menambah stok, atau Biaya untuk ongkir, parkir, dll.</p>
                             </div>
                             <span v-if="lineDrafts.length" class="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
                                 {{ lineDrafts.length }} barang
@@ -946,7 +969,33 @@ const serverErrors = computed(() => {
                             Produk ber-varian tidak bisa dipilih saat mode ini.
                         </div>
 
-                        <!-- Kotak cari barang + tombol tambah biaya -->
+                        <!-- Pilihan: pembelian produk atau biaya -->
+                        <div class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Yang mau dicatat">
+                            <button
+                                v-for="m in ENTRY_MODES"
+                                :key="m.key"
+                                type="button"
+                                role="radio"
+                                :aria-checked="entryMode === m.key"
+                                class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-left transition active:scale-[0.98]"
+                                :class="entryMode === m.key ? 'border-primary bg-primary/10' : 'border-slate-200 hover:border-slate-300'"
+                                @click="setEntryMode(m.key)"
+                            >
+                                <component
+                                    :is="m.key === 'product' ? Package : Receipt"
+                                    class="h-5 w-5 shrink-0"
+                                    :class="entryMode === m.key ? 'text-primary' : 'text-slate-400'"
+                                />
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-bold" :class="entryMode === m.key ? 'text-primary' : 'text-slate-800'">{{ m.label }}</span>
+                                    <span class="block text-xs text-slate-500">{{ m.desc }}</span>
+                                </span>
+                            </button>
+                        </div>
+
+                        <div class="flex flex-col">
+                        <!-- Input produk: kotak cari + scan -->
+                        <div v-show="entryMode === 'product'">
                         <div class="flex gap-2">
                             <div class="relative min-w-0 flex-1">
                                 <Search class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -1016,16 +1065,6 @@ const serverErrors = computed(() => {
                                     </li>
                                 </ul>
                             </div>
-
-                            <button
-                                type="button"
-                                class="flex h-12 shrink-0 items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 text-sm font-bold text-amber-800 transition hover:bg-amber-100 active:scale-[0.98]"
-                                title="Tambah biaya: ongkos kirim, parkir, kuli, dll. (tidak menambah stok)"
-                                @click="addChargeLine('')"
-                            >
-                                <Plus class="h-4 w-4" />
-                                Biaya
-                            </button>
                         </div>
 
                         <!-- Scan barcode (ringkas) -->
@@ -1102,7 +1141,10 @@ const serverErrors = computed(() => {
                             </div>
                         </div>
 
+                        </div>
+
                         <!-- Daftar barang (kartu) -->
+                        <div class="order-2">
                         <div v-if="lineDrafts.length > 0" class="mt-4 space-y-3">
                             <div
                                 v-for="(row, idx) in lineDrafts"
@@ -1282,7 +1324,7 @@ const serverErrors = computed(() => {
 
                         <!-- Kosong -->
                         <div
-                            v-else-if="!newProductDialog && chargeDrafts.length === 0"
+                            v-else-if="entryMode === 'product' && !newProductDialog && chargeDrafts.length === 0"
                             class="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center"
                         >
                             <Package class="mx-auto h-8 w-8 text-slate-300" />
@@ -1298,11 +1340,15 @@ const serverErrors = computed(() => {
                                 Ambil dari Daftar Belanja
                             </Link>
                         </div>
+                        </div>
 
-                        <!-- Biaya tambahan -->
-                        <div v-if="chargeDrafts.length > 0" class="mt-5 border-t border-slate-100 pt-4">
+                        <!-- Biaya tambahan: di atas saat pilihan Biaya, di bawah daftar barang saat pilihan Produk -->
+                        <div
+                            v-if="chargeDrafts.length > 0 || entryMode === 'charge'"
+                            :class="entryMode === 'charge' ? 'order-1' : 'order-3 mt-5 border-t border-slate-100 pt-4'"
+                        >
                             <p class="text-sm font-semibold text-slate-800">Biaya tambahan</p>
-                            <p class="text-xs text-slate-500">Masuk laporan pengeluaran, tidak menambah stok.</p>
+                            <p class="text-xs text-slate-500">Ongkos kirim, parkir, kuli, dll. Masuk laporan pengeluaran, tidak menambah stok.</p>
 
                             <div class="mt-3 space-y-2">
                                 <div
@@ -1340,6 +1386,16 @@ const serverErrors = computed(() => {
                                     <Input v-model="c.notes" class="col-span-2 h-10 bg-white sm:col-span-1" placeholder="Keterangan (opsional)" aria-label="Keterangan biaya" />
                                 </div>
                             </div>
+                            <button
+                                v-if="entryMode === 'charge'"
+                                type="button"
+                                class="mt-2 inline-flex items-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-primary hover:text-primary"
+                                @click="addChargeLine('')"
+                            >
+                                <Plus class="h-4 w-4" />
+                                Tambah biaya lain
+                            </button>
+                        </div>
                         </div>
                     </section>
                 </div>
