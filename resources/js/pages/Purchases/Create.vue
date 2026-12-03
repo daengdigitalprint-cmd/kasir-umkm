@@ -457,27 +457,9 @@ const searchFocused = ref(false);
 const highlightIndex = ref(0);
 const searchBox = ref<HTMLInputElement | null>(null);
 
-// Pilihan yang dicatat: barang/produk (menambah stok) atau biaya (ongkir, kuli, dll.)
-const SEARCH_MODES = [
-    { key: 'product', label: 'Barang / Produk', desc: 'Menambah stok' },
-    { key: 'charge', label: 'Biaya', desc: 'Tidak menambah stok' },
-] as const;
-const searchMode = ref<'product' | 'charge'>('product');
-
-function setSearchMode(mode: 'product' | 'charge') {
-    searchMode.value = mode;
-    highlightIndex.value = 0;
-    searchBox.value?.focus();
-}
-
-type Suggestion =
-    | { type: 'product'; key: string; product: ProductOpt }
-    | { type: 'charge'; key: string; name: string };
-
-const suggestions = computed<Suggestion[]>(() => {
+const suggestions = computed<ProductOpt[]>(() => {
     const q = search.value.trim().toLowerCase();
-    // Mode biaya: tanpa daftar pilihan, nama biaya diketik sendiri.
-    if (searchMode.value === 'charge' || !q) return [];
+    if (!q) return [];
     return productList.value
         .filter((p) => {
             if (props.batchTrackingEnabled && p.has_variants) return false;
@@ -487,8 +469,7 @@ const suggestions = computed<Suggestion[]>(() => {
                 (p.barcode ?? '').toLowerCase().includes(q)
             );
         })
-        .slice(0, 8)
-        .map((p) => ({ type: 'product' as const, key: `p-${p.id}`, product: p }));
+        .slice(0, 8);
 });
 
 const showSuggestionList = computed(() => searchFocused.value && search.value.trim().length > 0);
@@ -496,23 +477,9 @@ const showSuggestionList = computed(() => searchFocused.value && search.value.tr
 // Apakah kata yang diketik persis sama dengan barang yang sudah ada
 const exactMatch = computed(() => {
     const q = search.value.trim().toLowerCase();
-    if (!q || searchMode.value === 'charge') return false;
+    if (!q) return false;
     return productList.value.some((p) => p.name.toLowerCase() === q);
 });
-
-function applySuggestion(s: Suggestion) {
-    if (s.type === 'product') {
-        addProductLine(s.product);
-    } else {
-        addChargeFromSearch(s.name);
-    }
-}
-
-function addChargeFromSearch(name: string) {
-    search.value = '';
-    highlightIndex.value = 0;
-    void addChargeLine(name);
-}
 
 function resetSearch() {
     search.value = '';
@@ -542,17 +509,11 @@ function addManualLine(name: string) {
 function onSearchEnter() {
     const list = suggestions.value;
     if (list.length > 0) {
-        applySuggestion(list[Math.min(highlightIndex.value, list.length - 1)]);
+        addProductLine(list[Math.min(highlightIndex.value, list.length - 1)]);
         return;
     }
-    // Tidak ada saran: langsung catat sesuai pilihan agar alur cepat tidak terputus.
-    const name = search.value.trim();
-    if (!name) return;
-    if (searchMode.value === 'charge') {
-        addChargeFromSearch(name);
-    } else {
-        addManualLine(name);
-    }
+    // Tidak ada saran: default ke barang baru agar alur cepat tidak terputus.
+    addManualLine(search.value.trim());
 }
 
 function moveHighlight(delta: number) {
@@ -970,7 +931,7 @@ const serverErrors = computed(() => {
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-white">2</span>
                             <div class="min-w-0 flex-1">
                                 <h2 class="text-base font-bold leading-tight text-slate-900">Barang apa saja yang dibeli?</h2>
-                                <p class="text-xs text-slate-500">Pilih dulu mau catat barang atau biaya, lalu ketik namanya. Harga terakhir terisi otomatis.</p>
+                                <p class="text-xs text-slate-500">Ketik nama barang lalu pilih. Untuk ongkir, parkir, dll. klik tombol + Biaya.</p>
                             </div>
                             <span v-if="lineDrafts.length" class="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
                                 {{ lineDrafts.length }} barang
@@ -985,119 +946,86 @@ const serverErrors = computed(() => {
                             Produk ber-varian tidak bisa dipilih saat mode ini.
                         </div>
 
-                        <!-- Pilihan: barang/produk atau biaya -->
-                        <div class="mb-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Yang mau dicatat">
-                            <button
-                                v-for="m in SEARCH_MODES"
-                                :key="m.key"
-                                type="button"
-                                role="radio"
-                                :aria-checked="searchMode === m.key"
-                                class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-left transition"
-                                :class="searchMode === m.key ? 'border-primary bg-primary/10' : 'border-slate-200 hover:border-slate-300'"
-                                @click="setSearchMode(m.key)"
-                            >
-                                <component
-                                    :is="m.key === 'product' ? Package : Receipt"
-                                    class="h-5 w-5 shrink-0"
-                                    :class="searchMode === m.key ? (m.key === 'product' ? 'text-primary' : 'text-amber-600') : 'text-slate-400'"
+                        <!-- Kotak cari barang + tombol tambah biaya -->
+                        <div class="flex gap-2">
+                            <div class="relative min-w-0 flex-1">
+                                <Search class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    ref="searchBox"
+                                    v-model="search"
+                                    type="text"
+                                    role="combobox"
+                                    aria-controls="purchase-omnibox-list"
+                                    aria-autocomplete="list"
+                                    aria-label="Cari barang"
+                                    :aria-expanded="showSuggestionList"
+                                    autocomplete="off"
+                                    placeholder="Cari barang… mis. Gula, Kopi"
+                                    class="flex h-12 w-full rounded-xl border-2 border-primary/30 bg-white pl-11 pr-3 text-base outline-none transition focus:border-primary"
+                                    @focus="searchFocused = true"
+                                    @blur="searchFocused = false"
+                                    @input="highlightIndex = 0"
+                                    @keydown.down.prevent="moveHighlight(1)"
+                                    @keydown.up.prevent="moveHighlight(-1)"
+                                    @keydown.enter.prevent="onSearchEnter"
+                                    @keydown.esc="search = ''"
                                 />
-                                <span class="min-w-0">
-                                    <span class="block text-sm font-bold" :class="searchMode === m.key ? 'text-primary' : 'text-slate-800'">{{ m.label }}</span>
-                                    <span class="block text-xs text-slate-500">{{ m.desc }}</span>
-                                </span>
-                            </button>
-                        </div>
 
-                        <!-- Kotak cari barang / biaya -->
-                        <div class="relative">
-                            <Search class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                            <input
-                                ref="searchBox"
-                                v-model="search"
-                                type="text"
-                                role="combobox"
-                                aria-controls="purchase-omnibox-list"
-                                aria-autocomplete="list"
-                                :aria-label="searchMode === 'charge' ? 'Nama biaya' : 'Cari barang'"
-                                :aria-expanded="showSuggestionList"
-                                autocomplete="off"
-                                :placeholder="searchMode === 'charge' ? 'Ketik nama biaya, lalu Enter' : 'Cari barang… mis. Gula, Kopi, Cup 16oz'"
-                                class="flex h-12 w-full rounded-xl border-2 border-primary/30 bg-white pl-11 pr-3 text-base outline-none transition focus:border-primary"
-                                @focus="searchFocused = true"
-                                @blur="searchFocused = false"
-                                @input="highlightIndex = 0"
-                                @keydown.down.prevent="moveHighlight(1)"
-                                @keydown.up.prevent="moveHighlight(-1)"
-                                @keydown.enter.prevent="onSearchEnter"
-                                @keydown.esc="search = ''"
-                            />
-
-                            <ul
-                                v-if="showSuggestionList"
-                                id="purchase-omnibox-list"
-                                role="listbox"
-                                class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
-                            >
-                                <li
-                                    v-for="(s, i) in suggestions"
-                                    :key="s.key"
-                                    role="option"
-                                    :aria-selected="i === highlightIndex"
-                                    class="cursor-pointer px-3 py-2.5 text-sm"
-                                    :class="i === highlightIndex ? 'bg-primary/10' : 'hover:bg-slate-50'"
-                                    @mouseenter="highlightIndex = i"
-                                    @mousedown.prevent="applySuggestion(s)"
+                                <ul
+                                    v-if="showSuggestionList"
+                                    id="purchase-omnibox-list"
+                                    role="listbox"
+                                    class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
                                 >
-                                    <template v-if="s.type === 'product'">
+                                    <li
+                                        v-for="(p, i) in suggestions"
+                                        :key="p.id"
+                                        role="option"
+                                        :aria-selected="i === highlightIndex"
+                                        class="cursor-pointer px-3 py-2.5 text-sm"
+                                        :class="i === highlightIndex ? 'bg-primary/10' : 'hover:bg-slate-50'"
+                                        @mouseenter="highlightIndex = i"
+                                        @mousedown.prevent="addProductLine(p)"
+                                    >
                                         <div class="flex items-center gap-2">
                                             <Package class="h-4 w-4 shrink-0 text-primary" />
-                                            <span class="font-medium text-slate-900">{{ s.product.name }}</span>
+                                            <span class="font-medium text-slate-900">{{ p.name }}</span>
                                             <span class="ml-auto shrink-0 text-xs text-slate-500">
-                                                sisa {{ formatStock(s.product.stock_quantity) }} {{ s.product.unit || 'pcs' }}
+                                                sisa {{ formatStock(p.stock_quantity) }} {{ p.unit || 'pcs' }}
                                             </span>
                                         </div>
                                         <div class="pl-6 text-xs text-slate-500">
-                                            Barang · {{ inventoryTypeLabel(s.product.inventory_type) }}<span v-if="s.product.sku"> · {{ s.product.sku }}</span>
+                                            {{ inventoryTypeLabel(p.inventory_type) }}<span v-if="p.sku"> · {{ p.sku }}</span>
                                         </div>
-                                    </template>
-                                    <template v-else>
-                                        <div class="flex items-center gap-2">
-                                            <Receipt class="h-4 w-4 shrink-0 text-amber-600" />
-                                            <span class="font-medium text-slate-900">{{ s.name }}</span>
-                                        </div>
-                                        <div class="pl-6 text-xs text-slate-500">Biaya · masuk laporan pengeluaran, tidak menambah stok</div>
-                                    </template>
-                                </li>
+                                    </li>
 
-                                <li v-if="suggestions.length === 0 && searchMode === 'product'" class="px-3 py-2 text-xs text-slate-500">
-                                    «{{ search.trim() }}» belum ada di daftar produk.
-                                </li>
-                                <li v-if="search.trim() && !exactMatch" :class="suggestions.length ? 'mt-1 border-t border-slate-100 pt-1' : ''">
-                                    <button
-                                        v-if="searchMode === 'product'"
-                                        type="button"
-                                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50"
-                                        @mousedown.prevent="addManualLine(search.trim())"
-                                    >
-                                        <PackagePlus class="h-4 w-4 shrink-0 text-primary" />
-                                        <span>
-                                            Tambah «<strong>{{ search.trim() }}</strong>» sebagai barang baru
-                                        </span>
-                                    </button>
-                                    <button
-                                        v-else
-                                        type="button"
-                                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50"
-                                        @mousedown.prevent="addChargeFromSearch(search.trim())"
-                                    >
-                                        <Receipt class="h-4 w-4 shrink-0 text-amber-600" />
-                                        <span>
-                                            Tambah biaya «<strong>{{ search.trim() }}</strong>»
-                                        </span>
-                                    </button>
-                                </li>
-                            </ul>
+                                    <li v-if="suggestions.length === 0" class="px-3 py-2 text-xs text-slate-500">
+                                        «{{ search.trim() }}» belum ada di daftar produk.
+                                    </li>
+                                    <li v-if="!exactMatch" :class="suggestions.length ? 'mt-1 border-t border-slate-100 pt-1' : ''">
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50"
+                                            @mousedown.prevent="addManualLine(search.trim())"
+                                        >
+                                            <PackagePlus class="h-4 w-4 shrink-0 text-primary" />
+                                            <span>
+                                                Tambah «<strong>{{ search.trim() }}</strong>» sebagai barang baru
+                                            </span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="flex h-12 shrink-0 items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 text-sm font-bold text-amber-800 transition hover:bg-amber-100 active:scale-[0.98]"
+                                title="Tambah biaya: ongkos kirim, parkir, kuli, dll. (tidak menambah stok)"
+                                @click="addChargeLine('')"
+                            >
+                                <Plus class="h-4 w-4" />
+                                Biaya
+                            </button>
                         </div>
 
                         <!-- Scan barcode (ringkas) -->
@@ -1384,7 +1312,7 @@ const serverErrors = computed(() => {
                                 >
                                     <div class="relative">
                                         <Receipt class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                                        <Input v-model="c.name" :data-charge-name="ci" class="h-10 bg-white pl-8" placeholder="Nama biaya" aria-label="Nama biaya" />
+                                        <Input v-model="c.name" :data-charge-name="ci" class="h-10 bg-white pl-8" placeholder="Nama biaya, mis. Ongkos kirim" aria-label="Nama biaya" />
                                     </div>
                                     <button
                                         type="button"
