@@ -175,17 +175,17 @@
                                             <p class="truncate text-xs text-slate-500">{{ store.address || 'Alamat belum diatur' }}</p>
                                             <div v-if="store.owner" class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                                                 <span class="truncate" :title="store.owner.email">{{ store.owner.name }}</span>
-                                                <a
+                                                <button
                                                     v-if="waLink(store.owner.phone)"
-                                                    :href="waLink(store.owner.phone)!"
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
+                                                    type="button"
                                                     class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200 ring-inset hover:bg-emerald-100"
-                                                    :aria-label="`Chat WhatsApp ${store.owner.name}`"
+                                                    :aria-label="`Siapkan pesan WhatsApp untuk ${store.owner.name}`"
+                                                    :title="`Pesan disarankan: ${followUpHint(store)}`"
+                                                    @click="openFollowUpModal(store)"
                                                 >
                                                     <MessageCircle class="h-3 w-3" />
                                                     {{ waDisplay(store.owner.phone) }}
-                                                </a>
+                                                </button>
                                                 <span v-else class="shrink-0 text-slate-400">· WA belum ada</span>
                                             </div>
                                         </td>
@@ -315,17 +315,17 @@
                                         <p class="truncate text-xs text-slate-500">{{ store.address || 'Alamat belum diatur' }}</p>
                                         <div v-if="store.owner" class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                                             <span class="truncate" :title="store.owner.email">{{ store.owner.name }}</span>
-                                            <a
+                                            <button
                                                 v-if="waLink(store.owner.phone)"
-                                                :href="waLink(store.owner.phone)!"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
+                                                type="button"
                                                 class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200 ring-inset hover:bg-emerald-100"
-                                                :aria-label="`Chat WhatsApp ${store.owner.name}`"
+                                                :aria-label="`Siapkan pesan WhatsApp untuk ${store.owner.name}`"
+                                                :title="`Pesan disarankan: ${followUpHint(store)}`"
+                                                @click="openFollowUpModal(store)"
                                             >
                                                 <MessageCircle class="h-3 w-3" />
                                                 {{ waDisplay(store.owner.phone) }}
-                                            </a>
+                                            </button>
                                             <span v-else class="shrink-0 text-slate-400">· WA belum ada</span>
                                         </div>
                                     </div>
@@ -898,6 +898,102 @@
 
         <!-- ===================== MODALS ===================== -->
 
+        <!-- Pesan follow-up WhatsApp -->
+        <div
+            v-if="showFollowUpModal && followUpStore"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            @click.self="closeFollowUpModal"
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="dlg-followup-title"
+                class="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl"
+            >
+                <div class="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50">
+                            <MessageCircle class="h-5 w-5 text-emerald-600" />
+                        </div>
+                        <div class="min-w-0">
+                            <h3 id="dlg-followup-title" class="text-base font-semibold text-slate-900">Pesan follow-up WhatsApp</h3>
+                            <p class="truncate text-xs text-slate-500">
+                                {{ followUpStore.owner?.name }} · {{ followUpStore.name }} · {{ waDisplay(followUpStore.owner?.phone) }}
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                        aria-label="Tutup"
+                        @click="closeFollowUpModal"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+                <div class="space-y-4 overflow-y-auto p-5">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Pilih template</p>
+                        <div class="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Template pesan">
+                            <button
+                                v-for="(option, index) in followUpChoices"
+                                :key="option.key"
+                                type="button"
+                                role="radio"
+                                :aria-checked="followUpKey === option.key"
+                                :class="[
+                                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors',
+                                    followUpKey === option.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                                ]"
+                                @click="selectFollowUp(option.key)"
+                            >
+                                {{ option.label }}
+                                <span
+                                    v-if="index === 0"
+                                    :class="[
+                                        'rounded-full px-1.5 py-px text-[10px] font-bold tracking-wide uppercase',
+                                        followUpKey === option.key ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700',
+                                    ]"
+                                    >Disarankan</span
+                                >
+                            </button>
+                        </div>
+                        <p v-if="activeFollowUp" class="mt-2 text-xs text-slate-500">
+                            Kondisi toko: <span class="font-medium text-slate-700">{{ activeFollowUp.reason }}</span>
+                        </p>
+                    </div>
+                    <div>
+                        <Label for="followup_message" class="text-sm font-medium text-slate-700">Isi pesan</Label>
+                        <textarea
+                            id="followup_message"
+                            v-model="followUpMessage"
+                            class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200"
+                            rows="9"
+                        ></textarea>
+                        <p class="mt-1.5 text-xs text-slate-500">
+                            Boleh diubah dulu. Pesan baru terkirim setelah Anda menekan kirim di WhatsApp. Teks di antara tanda *bintang* tampil
+                            tebal.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">
+                    <Button type="button" variant="outline" class="rounded-lg" @click="copyFollowUpMessage">
+                        <Copy class="mr-1.5 h-3.5 w-3.5" /> Salin pesan
+                    </Button>
+                    <a
+                        v-if="followUpUrl"
+                        :href="followUpUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                        @click="closeFollowUpModal"
+                    >
+                        <MessageCircle class="mr-1.5 h-4 w-4" /> Buka WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+
         <!-- Aktifkan Trial -->
         <div
             v-if="showTrialModal"
@@ -1377,6 +1473,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import SuperAdminLayout from '@/layouts/SuperAdminLayout.vue';
+import { followUpOptions, waUrl, type FollowUpKey } from '@/lib/followUpTemplates';
 import { confirmDelete, confirmDialog, toastError, toastSuccess, toastSuccessThenReload } from '@/lib/swal';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
@@ -1425,6 +1522,10 @@ interface Store {
     pro_trial_start?: string | null;
     pro_trial_end?: string | null;
     owner?: { name: string; email: string; phone: string | null } | null;
+    /** Bahan template follow-up WhatsApp (lihat lib/followUpTemplates). */
+    products_count?: number | null;
+    transactions_count?: number | null;
+    transactions_max_created_at?: string | null;
     organization?: { id: number; name: string } | null;
     subscription_plan?: {
         slug?: string | null;
@@ -1570,16 +1671,46 @@ const listedStores = computed(() => props.listedStores ?? 0);
 
 /** Link wa.me dari nomor pemilik (format 62… / 08…). */
 function waLink(phone?: string | null): string | null {
-    let digits = (phone || '').replace(/\D+/g, '');
-    if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-    else if (digits.startsWith('8')) digits = '62' + digits;
-    return digits.length >= 9 ? `https://wa.me/${digits}` : null;
+    return waUrl(phone);
 }
 
 function waDisplay(phone?: string | null): string {
     const digits = (phone || '').replace(/\D+/g, '');
     return digits.startsWith('62') ? '0' + digits.slice(2) : digits;
 }
+
+// Klik nomor WA pemilik: buka pratinjau pesan follow-up yang disesuaikan dengan kondisi toko.
+const showFollowUpModal = ref(false);
+const followUpStore = ref<Store | null>(null);
+const followUpKey = ref<FollowUpKey | null>(null);
+const followUpMessage = ref('');
+const followUpChoices = computed(() => (followUpStore.value ? followUpOptions(followUpStore.value) : []));
+const activeFollowUp = computed(() => followUpChoices.value.find((o) => o.key === followUpKey.value) ?? null);
+const followUpUrl = computed(() => waUrl(followUpStore.value?.owner?.phone, followUpMessage.value));
+/** Keterangan singkat template yang akan disarankan (tooltip nomor WA). */
+const followUpHint = (store: Store) => followUpOptions(store)[0]?.label ?? '';
+const selectFollowUp = (key: FollowUpKey) => {
+    followUpKey.value = key;
+    followUpMessage.value = followUpChoices.value.find((o) => o.key === key)?.message ?? '';
+};
+const openFollowUpModal = (store: Store) => {
+    followUpStore.value = store;
+    const first = followUpChoices.value[0];
+    followUpKey.value = first?.key ?? null;
+    followUpMessage.value = first?.message ?? '';
+    showFollowUpModal.value = true;
+};
+const closeFollowUpModal = () => {
+    showFollowUpModal.value = false;
+};
+const copyFollowUpMessage = async () => {
+    try {
+        await navigator.clipboard.writeText(followUpMessage.value);
+        void toastSuccess('Pesan disalin.');
+    } catch {
+        void toastError('Gagal menyalin pesan.');
+    }
+};
 const safeVouchers = computed(() => props.vouchers || []);
 const safePlans = computed(() => props.plans || []);
 const safePayments = computed(() => props.recentPayments || []);
@@ -2297,7 +2428,8 @@ const createVoucher = async () => {
 // Tutup modal yang terbuka dengan tombol Esc.
 const onEscape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
-    if (showPlanModal.value) closePlanModal();
+    if (showFollowUpModal.value) closeFollowUpModal();
+    else if (showPlanModal.value) closePlanModal();
     else if (showCreateVoucherModal.value) closeCreateVoucherModal();
     else if (showRejectModal.value) closeRejectModal();
     else if (showExtendModal.value) closeExtendModal();

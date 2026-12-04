@@ -17,6 +17,7 @@ use App\Services\OutletAddOnService;
 use App\Services\TrialService;
 use App\Support\StoreSubscriptionCategory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -80,7 +81,10 @@ class SuperAdminController extends Controller
                     ->wherePivotIn('role', ['owner', 'admin'])
                     ->orderBy('store_user.created_at')
                     ->orderBy('users.id'),
-            ]),
+            ])
+                // Bahan template follow-up WhatsApp: sudah isi produk / sudah transaksi / kapan terakhir transaksi.
+                ->withCount(['products', 'transactions'])
+                ->withMax('transactions', 'created_at'),
             collect($multiStoreGroups->items())->merge($singleStoreGroups->items())->pluck('group_key'),
         )
             ->orderByDesc('is_primary')
@@ -104,6 +108,9 @@ class SuperAdminController extends Controller
                     'pro_trial_active' => $s->pro_trial_active,
                     'pro_trial_start' => $s->pro_trial_start?->toISOString(),
                     'pro_trial_end' => $s->pro_trial_end?->toISOString(),
+                    'transactions_max_created_at' => $s->transactions_max_created_at
+                        ? Carbon::parse($s->transactions_max_created_at)->toISOString()
+                        : null,
                     'owner' => ($owner = $s->members->first()) ? [
                         'name' => $owner->name,
                         'email' => $owner->email,
