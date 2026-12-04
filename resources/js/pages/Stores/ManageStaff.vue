@@ -467,10 +467,10 @@ watch(activeTab, (tab) => {
                 </CardHeader>
                 <CardContent class="px-4 sm:px-6">
                     <!-- Form buat akun baru (inline) -->
-                    <div v-if="showCreateForm" class="mb-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 p-4">
+                    <div v-if="showCreateForm" class="mb-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4">
                         <div class="flex items-center gap-2 mb-3">
-                            <UserPlus class="h-4 w-4 text-emerald-600" />
-                            <span class="text-sm font-bold text-emerald-800">Tambah Anggota Baru</span>
+                            <UserPlus class="h-4 w-4 text-primary" />
+                            <span class="text-sm font-bold text-primary">Tambah Anggota Baru</span>
                         </div>
                         <form class="space-y-3" @submit.prevent="submitCreate">
                             <div class="grid gap-3 sm:grid-cols-2">
@@ -566,7 +566,7 @@ watch(activeTab, (tab) => {
                             <p class="text-xs text-slate-600"><strong>{{ roleLabel(createForm.role) }}:</strong> {{ roleDescription(createForm.role) }}</p>
                             <div class="flex gap-2 justify-end">
                                 <Button type="button" variant="ghost" size="sm" @click="showCreateForm = false" class="text-xs">Batal</Button>
-                                <Button type="submit" :disabled="createForm.processing" size="sm" class="gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700">
+                                <Button type="submit" :disabled="createForm.processing" size="sm" class="gap-1.5 rounded-xl">
                                     <span v-if="createForm.processing" class="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                     {{ createForm.processing ? 'Membuat...' : 'Buat Akun' }}
                                 </Button>
@@ -724,7 +724,7 @@ watch(activeTab, (tab) => {
             <Card class="border-0 shadow-lg">
                 <CardHeader class="px-4 sm:px-6">
                     <div class="flex items-center gap-2">
-                        <ShieldCheck class="h-5 w-5 text-amber-600" />
+                        <ShieldCheck class="h-5 w-5 text-primary" />
                         <div>
                             <CardTitle class="text-base font-bold text-gray-900">Hak Akses Menu</CardTitle>
                             <CardDescription class="text-xs">
@@ -746,7 +746,7 @@ watch(activeTab, (tab) => {
                             :class="[
                                 'px-3 py-1.5 rounded-xl text-xs font-bold transition-all',
                                 selectedPermRole === r
-                                    ? 'bg-amber-500 text-white shadow-md'
+                                    ? 'bg-primary text-white shadow-md'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
                             ]"
                         >
@@ -786,7 +786,7 @@ watch(activeTab, (tab) => {
                                     :class="[
                                         'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-all',
                                         selectedPermMenus.includes(item.key)
-                                            ? 'border-amber-300 bg-amber-50'
+                                            ? 'border-primary/40 bg-primary/5'
                                             : 'border-slate-200 bg-white hover:bg-slate-50',
                                     ]"
                                 >
@@ -794,9 +794,9 @@ watch(activeTab, (tab) => {
                                         type="checkbox"
                                         :checked="selectedPermMenus.includes(item.key)"
                                         @change="togglePermMenu(item.key)"
-                                        class="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                                        class="h-4 w-4 rounded border-gray-300 accent-primary text-primary focus:ring-primary/40"
                                     />
-                                    <span :class="['font-medium', selectedPermMenus.includes(item.key) ? 'text-amber-800' : 'text-slate-600']">
+                                    <span :class="['font-medium', selectedPermMenus.includes(item.key) ? 'text-primary' : 'text-slate-600']">
                                         {{ item.label }}
                                     </span>
                                 </label>
@@ -812,7 +812,7 @@ watch(activeTab, (tab) => {
 
                         <!-- Save button -->
                         <label v-if="otherGroupStores > 0" class="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                            <input v-model="applyToAllStores" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
+                            <input v-model="applyToAllStores" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-gray-300 accent-primary text-primary focus:ring-primary/40" />
                             <span>
                                 <span class="block font-semibold text-slate-800">Terapkan juga ke {{ otherGroupStores }} outlet lain di grup</span>
                                 <span class="block text-xs text-slate-500">Hak akses peran {{ roleLabel(selectedPermRole) }} di outlet lain disamakan dengan pilihan ini.</span>
@@ -823,7 +823,7 @@ watch(activeTab, (tab) => {
                                 type="button"
                                 :disabled="permSaving"
                                 @click="savePermissions"
-                                class="gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
+                                class="gap-2 rounded-xl"
                             >
                                 <span v-if="permSaving" class="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                 {{ permSaving ? 'Menyimpan...' : 'Simpan Hak Akses' }}
