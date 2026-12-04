@@ -160,7 +160,7 @@ class LoyaltyService
                 'balance_after' => $balanceAfter,
                 'points_remaining' => 0,
                 'expires_at' => null,
-                'description' => "Penukaran hadiah: {$lockedReward->name}",
+                'description' => "Penukaran hadiah: {$lockedReward->name}".($voucherCode ? " · kode {$voucherCode}" : ''),
                 'source' => $redemption,
                 'created_by' => $createdBy,
             ]);

@@ -7,7 +7,7 @@ import {
     escPosLineSpacing,
     type EscPosLine,
 } from './escPosEncode';
-import { receiptCustomerName } from './thermalReceipt';
+import { receiptCustomerName, receiptLoyaltyVoucher } from './thermalReceipt';
 
 export function formatCurrencyId(amount: number): string {
     if (Number.isNaN(amount) || amount === null || amount === undefined) {
@@ -205,6 +205,10 @@ export function buildReceiptPlainLinesFromPosResponse(
     lines.push(rowLR('Subtotal', formatCurrencyId(Number(tx.subtotal ?? 0)), w));
     if (Number(tx.discount_amount) > 0) {
         lines.push(rowLR(discName, `-${formatCurrencyId(Number(tx.discount_amount))}`, w));
+    }
+    const loyaltyVoucherPos = receiptLoyaltyVoucher(tx);
+    if (loyaltyVoucherPos) {
+        lines.push(rowLR('Voucher poin', `-${formatCurrencyId(loyaltyVoucherPos.amount)}`, w));
     }
     if (Number(tx.service_charge_amount) > 0) {
         const p =
@@ -507,6 +511,10 @@ export function buildReceiptPlainLinesFromInvoicePage(
     lines.push(rowLR('Subtotal', formatCurrencyId(tx.subtotal), w));
     if (tx.discount_amount > 0) {
         lines.push(rowLR('Diskon', `-${formatCurrencyId(tx.discount_amount)}`, w));
+    }
+    const loyaltyVoucherInv = receiptLoyaltyVoucher(tx);
+    if (loyaltyVoucherInv) {
+        lines.push(rowLR('Voucher poin', `-${formatCurrencyId(loyaltyVoucherInv.amount)}`, w));
     }
     if (Number(tx.service_charge_amount) > 0) {
         const p =

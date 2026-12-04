@@ -106,6 +106,15 @@
             <td class="text-right">- Rp {{ number_format($transaction->discount_amount, 0, ',', '.') }}</td>
         </tr>
         @endif
+        @php
+            $loyaltyVoucherAmount = (float) data_get($transaction->payment_details, 'loyalty_voucher.amount', 0);
+        @endphp
+        @if($loyaltyVoucherAmount > 0)
+        <tr>
+            <td>Voucher poin</td>
+            <td class="text-right">- Rp {{ number_format($loyaltyVoucherAmount, 0, ',', '.') }}</td>
+        </tr>
+        @endif
         @if($transaction->service_charge_amount > 0)
         <tr>
             <td>Service Charge</td>
@@ -135,7 +144,8 @@
             <td class="text-right">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</td>
         </tr>
         @php
-            $preOrderAudit = json_decode($transaction->payment_details, true)['pre_order'] ?? null;
+            // payment_details sudah di-cast ke array oleh model; json_decode() pada array melempar TypeError.
+            $preOrderAudit = data_get($transaction->payment_details, 'pre_order');
         @endphp
         @if($preOrderAudit && !empty($preOrderAudit['order_number']))
         <tr>

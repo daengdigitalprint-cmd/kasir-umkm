@@ -51,6 +51,14 @@ export function watermarkLines(value: unknown): string[] {
  * Nama pelanggan untuk dicetak di struk: dari pelanggan yang terkait transaksi, atau nama yang diketik
  * kasir (transaksi luring belum punya relasi pelanggan). Pelanggan "Umum" tidak dicetak.
  */
+/** Potongan voucher poin loyalitas (payment_details.loyalty_voucher); dipotong sebelum pajak. */
+export function receiptLoyaltyVoucher(tx: { payment_details?: unknown }): { code: string; amount: number } | null {
+    const pd = tx.payment_details;
+    const v = pd && typeof pd === 'object' ? (pd as { loyalty_voucher?: { code?: unknown; amount?: unknown } }).loyalty_voucher : null;
+    const amount = Number(v?.amount ?? 0);
+    return v && amount > 0 ? { code: String(v.code ?? ''), amount } : null;
+}
+
 export function receiptCustomerName(tx: Record<string, unknown>): string {
     const rel = tx.customer;
     const fromRelation = rel && typeof rel === 'object' ? (rel as { name?: unknown }).name : null;
@@ -209,6 +217,10 @@ export function buildThermalReceiptInnerHtml(
     let discountBlock = '';
     if (Number(tx.discount_amount) > 0) {
         discountBlock = `<div class="struk-row"><span>${escapeHtml(discName)}</span><span>-${formatCurrency(Number(tx.discount_amount))}</span></div>`;
+    }
+    const loyaltyVoucher = receiptLoyaltyVoucher(tx);
+    if (loyaltyVoucher) {
+        discountBlock += `<div class="struk-row"><span>Voucher poin</span><span>-${formatCurrency(loyaltyVoucher.amount)}</span></div>`;
     }
 
     let fnbMeta = '';

@@ -81,6 +81,14 @@ interface Loyalty {
     points_redeemed_total: number;
     history: PointLedger[];
     rewards: LoyaltyReward[];
+    vouchers?: UnusedVoucher[];
+}
+
+interface UnusedVoucher {
+    id: number;
+    code: string;
+    reward_name: string;
+    voucher_value: number;
 }
 
 interface Props {
@@ -110,6 +118,17 @@ const copyReferralCode = async () => {
         await navigator.clipboard.writeText(props.customer.referral_code);
         referralCopied.value = true;
         setTimeout(() => (referralCopied.value = false), 2000);
+    } catch {
+        // Clipboard tidak tersedia — abaikan.
+    }
+};
+
+const copiedVoucher = ref<string | null>(null);
+const copyVoucherCode = async (code: string) => {
+    try {
+        await navigator.clipboard.writeText(code);
+        copiedVoucher.value = code;
+        setTimeout(() => (copiedVoucher.value = null), 2000);
     } catch {
         // Clipboard tidak tersedia — abaikan.
     }
@@ -365,6 +384,24 @@ const waReminder = computed(() =>
                         </CardTitle>
                     </CardHeader>
                     <CardContent class="px-5 pb-5">
+                        <div v-if="loyalty.vouchers?.length" class="mb-4 space-y-2">
+                            <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Voucher siap dipakai di kasir</p>
+                            <div
+                                v-for="v in loyalty.vouchers"
+                                :key="v.id"
+                                class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3"
+                            >
+                                <div class="min-w-0">
+                                    <p class="font-mono text-base font-black tracking-wide text-primary">{{ v.code }}</p>
+                                    <p class="text-xs text-slate-500">{{ v.reward_name }} · Rp {{ formatCurrency(v.voucher_value) }}</p>
+                                </div>
+                                <Button size="sm" variant="outline" class="shrink-0 gap-1.5 rounded-xl" @click="copyVoucherCode(v.code)">
+                                    <Check v-if="copiedVoucher === v.code" class="h-3.5 w-3.5" />
+                                    <Copy v-else class="h-3.5 w-3.5" />
+                                    {{ copiedVoucher === v.code ? 'Tersalin' : 'Salin' }}
+                                </Button>
+                            </div>
+                        </div>
                         <div v-if="affordableRewards.length === 0" class="text-center py-6 text-slate-400 text-sm">
                             Belum ada hadiah tersedia.
                         </div>

@@ -58,7 +58,7 @@ export function toastInfo(title: string, timer = 4000) {
 }
 
 const modalBase = {
-    confirmButtonColor: '#0891b2',
+    confirmButtonColor: '#7943e5',
     cancelButtonColor: '#64748b',
     reverseButtons: true,
     customClass: {
@@ -130,7 +130,7 @@ export async function confirmDialog(
         showCancelButton: true,
         confirmButtonText: options?.confirmText ?? 'Ya',
         cancelButtonText: options?.cancelText ?? 'Batal',
-        confirmButtonColor: options?.confirmColor ?? '#0891b2',
+        confirmButtonColor: options?.confirmColor ?? '#7943e5',
         cancelButtonColor: '#64748b',
         reverseButtons: true,
         customClass: {

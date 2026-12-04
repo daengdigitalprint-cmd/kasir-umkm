@@ -230,6 +230,40 @@ test('endpoint redeem admin memotong saldo poin pelanggan', function () {
     expect($store->loyaltyRedemptions()->count())->toBe(1);
 });
 
+test('penukaran voucher memberi tahu kode voucher ke kasir', function () {
+    ['store' => $store, 'user' => $user] = loyaltyStore();
+    $customer = loyaltyCustomer($store);
+    app(LoyaltyService::class)->earn($customer, 500, 'earn', 'seed');
+
+    $reward = LoyaltyReward::query()->create([
+        'store_id' => $store->id,
+        'name' => 'Voucher 10rb',
+        'type' => 'voucher',
+        'points_cost' => 100,
+        'voucher_value' => 10000,
+        'stock' => null,
+        'is_active' => true,
+    ]);
+
+    $response = $this->actingAs($user)->post('/loyalty/redeem', [
+        'customer_id' => $customer->id,
+        'reward_id' => $reward->id,
+    ]);
+
+    $code = $store->loyaltyRedemptions()->first()->voucher_code;
+    expect($code)->toStartWith('RWD-');
+    $response->assertSessionHas('success', "Penukaran hadiah berhasil. Kode voucher: {$code}");
+    expect($customer->pointLedgers()->where('type', 'redeem')->first()->description)->toContain($code);
+
+    $this->actingAs($user)
+        ->get("/customers/{$customer->id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('loyalty.vouchers.0.code', $code)
+            ->where('loyalty.vouchers.0.voucher_value', 10000)
+        );
+});
+
 test('preview voucher di POS mengembalikan nilai tanpa mengubah status', function () {
     ['store' => $store, 'user' => $user] = loyaltyStore();
     $customer = loyaltyCustomer($store);
@@ -426,4 +460,32 @@ test('tandai semua notifikasi loyalitas dibaca hanya untuk toko sendiri', functi
 
     expect($store->loyaltyNotifications()->whereNull('read_at')->count())->toBe(0)
         ->and($otherStore->loyaltyNotifications()->whereNull('read_at')->count())->toBe(1);
+});
+
+test('struk PDF mencantumkan potongan voucher poin', function () {
+    ['store' => $store, 'user' => $user] = loyaltyStore();
+    $customer = loyaltyCustomer($store);
+
+    $transaction = Transaction::query()->create([
+        'store_id' => $store->id,
+        'customer_id' => $customer->id,
+        'user_id' => $user->id,
+        'status' => 'completed',
+        'payment_method' => 'cash',
+        'subtotal' => 47000,
+        'tax_amount' => 3700,
+        'total_amount' => 40700,
+        'amount_paid' => 40700,
+        'change_amount' => 0,
+        'payment_details' => ['loyalty_voucher' => ['code' => 'RWD-TEST1234', 'amount' => 10000, 'redemption_id' => 1]],
+    ]);
+    $transaction->load(['items', 'store', 'user', 'customer']);
+
+    $html = view('pdf.invoice', [
+        'transaction' => $transaction,
+        'store' => $store,
+        'receipt' => App\Support\ReceiptSettings::payload($store),
+    ])->render();
+
+    expect($html)->toContain('Voucher poin')->toContain('- Rp 10.000');
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { receiptLoyaltyVoucher } from '@/lib/thermalReceipt';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -31,6 +32,7 @@ interface Transaction {
     amount_paid: number;
     change_amount: number;
     payments?: Array<{ id: number; method: string; amount: number; reference?: string | null }>;
+    payment_details?: Record<string, unknown> | null;
     completed_at: string;
     items: TransactionItem[];
     store: { name: string; address?: string; phone?: string; email?: string };
@@ -48,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 const transaction = ref<Transaction | null>(null);
+const loyaltyVoucher = computed(() => (transaction.value ? receiptLoyaltyVoucher(transaction.value) : null));
 const loading = ref(false);
 
 async function fetchInvoice(id: number) {
@@ -182,6 +185,10 @@ const getStatusName = (status: string) => {
                     <div v-if="transaction.discount_amount > 0" class="flex justify-between text-sm">
                         <span class="text-slate-600">Diskon</span>
                         <span class="font-medium text-red-600">-{{ formatCurrency(transaction.discount_amount) }}</span>
+                    </div>
+                    <div v-if="loyaltyVoucher" class="flex justify-between text-sm">
+                        <span class="text-slate-600">Voucher poin</span>
+                        <span class="font-medium text-red-600">-{{ formatCurrency(loyaltyVoucher.amount) }}</span>
                     </div>
                     <div v-if="transaction.service_charge_amount && transaction.service_charge_amount > 0" class="flex justify-between text-sm">
                         <span class="text-slate-600">Biaya layanan<span v-if="transaction.service_charge_percent"> ({{ transaction.service_charge_percent }}%)</span></span>

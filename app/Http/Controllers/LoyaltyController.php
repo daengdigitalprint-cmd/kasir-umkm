@@ -185,12 +185,17 @@ class LoyaltyController extends Controller
         $reward = $store->loyaltyRewards()->findOrFail($validated['reward_id']);
 
         try {
-            $this->loyalty->redeem($customer, $reward, auth()->id());
+            $redemption = $this->loyalty->redeem($customer, $reward, auth()->id());
         } catch (RuntimeException $e) {
             return back()->withErrors(['redeem' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Penukaran hadiah berhasil.');
+        // Kode voucher perlu diketahui kasir untuk dipakai di POS.
+        $message = $redemption->voucher_code
+            ? "Penukaran hadiah berhasil. Kode voucher: {$redemption->voucher_code}"
+            : 'Penukaran hadiah berhasil.';
+
+        return back()->with('success', $message);
     }
 
     /** Penyesuaian manual / klaim poin oleh admin. */

@@ -244,6 +244,21 @@ class CustomerController extends Controller
             ? $store->loyaltyRewards()->where('is_active', true)->orderBy('points_cost')->get()
             : collect();
 
+        // Voucher hasil tukar poin yang belum dipakai — kasir perlu kodenya untuk dipakai di POS.
+        $unusedVouchers = $customer->redemptions()
+            ->whereNotNull('voucher_code')
+            ->whereNull('used_at')
+            ->where('status', '!=', 'cancelled')
+            ->latest()
+            ->get()
+            ->map(fn ($r) => [
+                'id' => $r->id,
+                'code' => $r->voucher_code,
+                'reward_name' => $r->reward_name,
+                'voucher_value' => (float) $r->voucher_value,
+                'created_at' => $r->created_at?->toIso8601String(),
+            ]);
+
         // Piutang pelanggan ini
         $receivables = $customer->transactions()
             ->where('status', 'completed')
@@ -274,6 +289,7 @@ class CustomerController extends Controller
                 'points_redeemed_total' => (int) $customer->points_redeemed_total,
                 'history' => $pointHistory,
                 'rewards' => $availableRewards,
+                'vouchers' => $unusedVouchers,
             ],
             'receivables' => $receivables->values(),
             'totalOutstanding' => round($totalOutstanding, 2),

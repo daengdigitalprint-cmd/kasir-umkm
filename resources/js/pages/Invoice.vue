@@ -18,6 +18,7 @@ import {
 import { printKitchenTicket } from '@/lib/kitchenTicketPrint';
 import { receiptLinesToEscPos } from '@/lib/escPosEncode';
 import { buildReceiptPlainLinesFromInvoicePage } from '@/lib/receiptPlainText';
+import { receiptLoyaltyVoucher } from '@/lib/thermalReceipt';
 import { modalError, toastInfo, toastSuccess } from '@/lib/swal';
 import { computed, onMounted } from 'vue';
 import { usePrinter } from '@/composables/usePrinter';
@@ -97,6 +98,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const { transaction } = props;
+
+const loyaltyVoucher = computed(() => receiptLoyaltyVoucher(transaction));
 
 const splitBillShares = computed(() => {
     const pd = transaction.payment_details;
@@ -434,6 +437,11 @@ const getStatusVariant = (status: string): "default" | "secondary" | "destructiv
                         <div v-if="transaction.discount_amount > 0" class="flex justify-between text-sm">
                             <span class="text-gray-600">Diskon:</span>
                             <span class="font-medium text-red-600">-{{ formatCurrency(transaction.discount_amount) }}</span>
+                        </div>
+
+                        <div v-if="loyaltyVoucher" class="flex justify-between text-sm">
+                            <span class="text-gray-600">Voucher poin:</span>
+                            <span class="font-medium text-red-600">-{{ formatCurrency(loyaltyVoucher.amount) }}</span>
                         </div>
 
                         <div
