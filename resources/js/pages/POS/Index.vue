@@ -3182,6 +3182,10 @@ function openSaveOrderDrawer() {
     saveOrderForm.value.customer_name = customerName.value;
     saveOrderForm.value.notes = '';
     saveOrderForm.value.print_kot = false;
+    // Popup bayar adalah Dialog modal: selama terbuka, ketukan di luar isinya
+    // dimatikan (pointer-events di <body>) sehingga ketukan pada popup ini tembus
+    // ke tombol "Selesaikan" di bawahnya dan transaksi malah terbayar. Tutup dulu.
+    if (checkoutOpen.value) closeCheckout();
     saveOrderDrawerOpen.value = true;
 }
 
@@ -6339,7 +6343,7 @@ const sendWhatsAppInvoice = () => {
             <Teleport to="body">
                 <div
                     v-if="saveOrderDrawerOpen"
-                    class="fixed inset-0 z-[60] flex items-center justify-center p-4"
+                    class="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center p-4"
                     role="dialog"
                     aria-modal="true"
                     @click.self="saveOrderDrawerOpen = false"
