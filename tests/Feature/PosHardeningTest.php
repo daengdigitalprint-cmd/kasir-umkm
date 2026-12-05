@@ -233,3 +233,36 @@ test('nominal bayar yang kepanjangan ditolak dengan pesan jelas, bukan galat SQL
         ->and(Transaction::query()->where('store_id', $store->id)->count())->toBe(0)
         ->and((float) $product->fresh()->stock_quantity)->toBe(20.0);
 });
+
+// ═══════════════════════════════════════════════════════════════
+// Open bill yang sudah dibatalkan
+// ═══════════════════════════════════════════════════════════════
+
+test('membayar open bill yang sudah dibatalkan ditolak dengan kode khusus', function () {
+    [$store, $cashier] = makePosStore();
+    $store->update(['settings' => ['open_bill_enabled' => true]]);
+    $product = makePosProduct($store);
+
+    $this->actingAs($cashier)
+        ->postJson('/pos/order-hold', [
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => 5000]],
+            'table_reference' => 'Meja 1',
+        ])
+        ->assertOk();
+
+    $hold = Transaction::query()->where('store_id', $store->id)->firstOrFail();
+
+    $this->actingAs($cashier)
+        ->postJson("/pos/order-holds/{$hold->id}/cancel", ['reason' => 'salah input'])
+        ->assertOk();
+
+    // Kasir memakai `code` ini untuk melepas keranjang dari open bill yang batal.
+    $this->actingAs($cashier)
+        ->postJson("/pos/order-holds/{$hold->id}/pay", ['payment_method' => 'cash', 'amount_paid' => 5000])
+        ->assertStatus(422)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('code', 'order_cancelled');
+
+    expect($hold->fresh()->status)->toBe('cancelled')
+        ->and((float) $product->fresh()->stock_quantity)->toBe(20.0);
+});

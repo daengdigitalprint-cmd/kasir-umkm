@@ -638,6 +638,18 @@ const activePreOrderNumber = ref<string | null>(null);
 const activeFromOpenBill = ref(false);
 /** Nilai DP dari pre-order (raw); dipakai hitung sisa bayar. */
 const preOrderDepositReceived = ref(0);
+
+/**
+ * Lepas keranjang dari open bill / pre-order yang sedang dimuat. Tanpa ini,
+ * pembayaran berikutnya tetap diarahkan ke pesanan lama (mis. yang sudah
+ * dibatalkan) dan ditolak server dengan "status: cancelled".
+ */
+function detachActiveOrder() {
+    activePreOrderId.value = null;
+    activePreOrderNumber.value = null;
+    activeFromOpenBill.value = false;
+    preOrderDepositReceived.value = 0;
+}
 const searchQuery = ref('');
 // Versi debounced untuk filter grid — menghindari recompute + re-render tiap keystroke.
 const searchQueryDebounced = ref('');
@@ -2426,6 +2438,15 @@ const removeFromCart = (lineId: string) => {
     }
 };
 
+// Keranjang yang dikosongkan manual tidak lagi mewakili open bill / pre-order
+// yang tadi dimuat; penjualan berikutnya harus menjadi transaksi baru.
+watch(
+    () => cart.value.length,
+    (length) => {
+        if (length === 0 && activePreOrderId.value !== null) detachActiveOrder();
+    },
+);
+
 const updateQuantity = (lineId: string, newQuantity: number) => {
     const item = cart.value.find((item) => item.lineId === lineId);
     if (item) {
@@ -3206,6 +3227,9 @@ async function cancelOpenBill(bill: OpenBill) {
         });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.message ?? 'Gagal membatalkan');
+        // Open bill yang dibatalkan mungkin sedang dimuat di keranjang: lepaskan,
+        // supaya isi keranjang dibayar sebagai transaksi baru, bukan ke pesanan batal.
+        if (activeFromOpenBill.value && activePreOrderId.value === bill.id) detachActiveOrder();
         toastSuccess('Pesanan dibatalkan', 3000);
         fetchOpenBills();
     } catch (e: any) {
@@ -3589,6 +3613,14 @@ const processPayment = async () => {
 /** Bayar open bill aktif via /pos/order-holds/{id}/pay — menutup transaksi asli. */
 async function payActiveOpenBill() {
     if (activePreOrderId.value === null) return;
+    if (isCredit.value) {
+        // Endpoint bayar open bill hanya menerima pembayaran lunas.
+        await modalError(
+            'Open Bill Belum Bisa Dicatat Hutang',
+            'Batalkan dulu open bill ini dari daftar Open Bill (isi keranjang tetap ada), lalu tekan Selesaikan lagi untuk mencatatnya sebagai hutang.',
+        );
+        return;
+    }
     isProcessingPayment.value = true;
     const cashPortionForShift = currentCashPortion();
     try {
@@ -3628,6 +3660,16 @@ async function payActiveOpenBill() {
             return;
         }
         if (!res.ok || !result.success) {
+            if (result.code === 'order_cancelled') {
+                // Open bill dibatalkan (mis. dari perangkat lain) saat masih dimuat di keranjang.
+                detachActiveOrder();
+                void fetchOpenBills();
+                await modalError(
+                    'Open Bill Sudah Dibatalkan',
+                    'Pesanan ini sudah dibatalkan, jadi tidak bisa dibayar. Keranjang sudah dilepas dari open bill — tekan Selesaikan lagi untuk mencatatnya sebagai transaksi baru.',
+                );
+                return;
+            }
             await modalError('Pembayaran Gagal!', String(result.message ?? 'Gagal memproses pembayaran pesanan'));
             return;
         }

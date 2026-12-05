@@ -1769,7 +1769,14 @@ class POSController extends Controller
             return response()->json(['success' => false, 'message' => 'Pesanan sudah dibayar'], 422);
         }
         if ($transaction->order_status !== 'open') {
-            return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat dibayar (status: '.$transaction->order_status.')'], 422);
+            return response()->json([
+                'success' => false,
+                'message' => $transaction->order_status === 'cancelled'
+                    ? 'Open bill ini sudah dibatalkan, jadi tidak bisa dibayar.'
+                    : 'Pesanan tidak dapat dibayar (status: '.$transaction->order_status.')',
+                // Kasir memakai kode ini untuk melepas keranjang dari open bill yang batal.
+                'code' => $transaction->order_status === 'cancelled' ? 'order_cancelled' : 'order_not_open',
+            ], 422);
         }
 
         try {
