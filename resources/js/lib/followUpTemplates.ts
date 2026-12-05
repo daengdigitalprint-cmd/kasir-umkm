@@ -21,6 +21,7 @@ export interface FollowUpStore {
 }
 
 export type FollowUpKey =
+    | 'bantu_input'
     | 'belum_produk'
     | 'belum_transaksi'
     | 'lama_tidak_aktif'
@@ -49,6 +50,8 @@ const IDLE_DAYS = 14;
 const TRIAL_ENDING_DAYS = 3;
 /** Langganan dianggap "segera habis" bila sisa harinya tidak lebih dari ini. */
 const SUBSCRIPTION_ENDING_DAYS = 7;
+/** Tawaran "kami bantu inputkan" tetap ditampilkan selama produknya belum lebih dari ini. */
+const FEW_PRODUCTS = 5;
 
 const PLAN_NAMES: Record<string, string> = {
     starter: 'Starter',
@@ -110,7 +113,7 @@ function planName(store: FollowUpStore): string {
 
 /**
  * Template yang paling cocok untuk kondisi toko saat ini.
- * Urutan: toko nonaktif → paket berbayar → trial berjalan → toko gratis (dari yang paling awal mandek).
+ * Urutan: toko nonaktif → paket berbayar → produk kosong → trial berjalan → toko gratis (dari yang paling awal mandek).
  */
 export function pickFollowUpKey(store: FollowUpStore, now: Date = new Date()): FollowUpKey {
     if (!store.is_active) return 'toko_nonaktif';
@@ -121,12 +124,15 @@ export function pickFollowUpKey(store: FollowUpStore, now: Date = new Date()): F
         return daysUntil(store.subscription_end, now) <= SUBSCRIPTION_ENDING_DAYS ? 'langganan_segera_habis' : 'premium_aktif';
     }
 
+    // Produk kosong adalah titik mandek terbesar toko baru, juga selama trial:
+    // tawarkan bantuan input lebih dulu daripada mengingatkan soal trial.
+    if (store.products_count === 0) return 'bantu_input';
+
     if (store.pro_trial_active) {
         const left = store.pro_trial_end ? daysUntil(store.pro_trial_end, now) : null;
         return left !== null && left <= TRIAL_ENDING_DAYS ? 'trial_segera_habis' : 'trial_berjalan';
     }
 
-    if (store.products_count === 0) return 'belum_produk';
     if (store.transactions_count === 0) return 'belum_transaksi';
     if (store.transactions_max_created_at && daysSince(store.transactions_max_created_at, now) > IDLE_DAYS) return 'lama_tidak_aktif';
     if (store.pro_trial_used) return 'trial_selesai';
@@ -153,6 +159,33 @@ export function followUpOptions(store: FollowUpStore, now: Date = new Date()): F
     const options: FollowUpOption[] = [];
     const add = (key: FollowUpKey, label: string, reason: string, body: string) =>
         options.push({ key, label, reason, message: `${buka} ${body}`.trim() });
+
+    // Kami yang menginputkan produknya: untuk toko yang produknya kosong atau baru segelintir dan belum berjualan.
+    if (free && produk != null && produk <= FEW_PRODUCTS && (transaksi ?? 0) === 0) {
+        const kirim =
+            `Cukup kirim daftar produk dan harganya ke chat ini. Boleh foto menu, foto daftar harga, catatan tulisan tangan, atau file Excel. ` +
+            `Kami yang masukkan ke aplikasi, ${sapaan} tinggal cek lalu langsung bisa dipakai jualan.`;
+        add(
+            'bantu_input',
+            'Tawarkan bantu input',
+            produk === 0 ? `Daftar ${daysAgo(sejakDaftar)}, produk masih kosong` : `Baru ${formatNumber(produk)} produk, belum ada transaksi`,
+            produk === 0
+                ? `Terima kasih sudah mendaftarkan ${toko} ${daysAgo(sejakDaftar)} 🙏
+
+` +
+                      `Saya lihat produknya belum diisi, Kak. Mengisi produk memang bagian yang paling makan waktu, jadi biar kami bantu inputkan, gratis.
+
+` +
+                      kirim
+                : `Saya lihat ${toko} baru punya ${formatNumber(produk)} produk dan belum ada transaksi.
+
+` +
+                      `Kalau sisanya belum sempat diisi, biar kami bantu inputkan, gratis.
+
+` +
+                      kirim,
+        );
+    }
 
     if (free && produk === 0) {
         add(
