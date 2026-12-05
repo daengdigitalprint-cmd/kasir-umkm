@@ -350,6 +350,13 @@ final class LandingSeo
                 $ogImageWidth,
                 $ogImageHeight,
             ),
+            'Landing/Tutorial' => self::tutorialServerSeo(
+                $props['canonicalUrl'] ?? url('/tutorial'),
+                $ogImage,
+                $ogImageType,
+                $ogImageWidth,
+                $ogImageHeight,
+            ),
             'Landing/Privacy' => self::privacyServerSeo(
                 $props['canonicalUrl'] ?? url('/privacy'),
                 $ogImage,
@@ -470,6 +477,69 @@ final class LandingSeo
             'og_image_height' => $ogImageHeight,
             'og_type' => 'article',
             'json_ld' => self::encodeJsonLd(self::panduanJsonLd($canonical, $ogImage, $title, $description)),
+        ];
+    }
+
+    public const TUTORIAL_TITLE = 'Video Tutorial Aplikasi Kasir — Kasir UMKM by MaccaPOS';
+
+    public const TUTORIAL_DESCRIPTION = 'Kumpulan video tutorial Kasir UMKM by MaccaPOS per modul: pengaturan toko, jualan di kasir, pelanggan, stok & pembelian, multi outlet, dan laporan.';
+
+    /**
+     * Meta halaman /tutorial + JSON-LD daftar video (ItemList berisi VideoObject).
+     *
+     * @return array<string, mixed>
+     */
+    private static function tutorialServerSeo(
+        string $canonical,
+        string $ogImage,
+        string $ogImageType,
+        ?int $ogImageWidth,
+        ?int $ogImageHeight,
+    ): array {
+        $siteRoot = rtrim(url('/'), '/');
+        $items = [];
+        $pos = 1;
+        foreach (TutorialVideos::payload()['playlist'] as $playlist) {
+            foreach ($playlist['video'] ?? [] as $video) {
+                $items[] = [
+                    '@type' => 'ListItem',
+                    'position' => $pos++,
+                    'item' => array_filter([
+                        '@type' => 'VideoObject',
+                        'name' => $video['judul'].' | Tutorial Kasir UMKM',
+                        'description' => $video['ringkas'],
+                        'thumbnailUrl' => 'https://i.ytimg.com/vi/'.$video['yt'].'/hqdefault.jpg',
+                        'uploadDate' => $video['diupload'] ?: null,
+                        'embedUrl' => 'https://www.youtube-nocookie.com/embed/'.$video['yt'],
+                        'contentUrl' => 'https://www.youtube.com/watch?v='.$video['yt'],
+                        'inLanguage' => 'id-ID',
+                    ]),
+                ];
+            }
+        }
+
+        $jsonLd = [
+            '@context' => 'https://schema.org',
+            '@type' => 'CollectionPage',
+            'name' => self::TUTORIAL_TITLE,
+            'description' => self::TUTORIAL_DESCRIPTION,
+            'url' => $canonical,
+            'inLanguage' => 'id-ID',
+            'isPartOf' => ['@type' => 'WebSite', 'name' => self::SITE_NAME, 'url' => $siteRoot],
+            'publisher' => self::organizationNode($siteRoot.'/#organization', $siteRoot, self::logoUrl()),
+            'mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => count($items), 'itemListElement' => $items],
+        ];
+
+        return [
+            'title' => self::TUTORIAL_TITLE,
+            'description' => self::TUTORIAL_DESCRIPTION,
+            'canonical' => $canonical,
+            'og_image' => $ogImage,
+            'og_image_type' => $ogImageType,
+            'og_image_width' => $ogImageWidth,
+            'og_image_height' => $ogImageHeight,
+            'og_type' => 'website',
+            'json_ld' => self::encodeJsonLd($jsonLd),
         ];
     }
 

@@ -12,6 +12,7 @@ const navLinks: { label: string; href: string }[] = [
     { label: 'Fitur', href: '#fitur' },
     { label: 'Harga', href: '#harga' },
     { label: 'FAQ', href: '#faq' },
+    { label: 'Tutorial Video', href: '/tutorial' },
     { label: 'Blog', href: '/blog' },
     { label: 'Program Afiliasi', href: '/afiliasi' },
     { label: 'Kebijakan Refund', href: '/refund' },

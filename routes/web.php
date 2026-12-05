@@ -31,6 +31,12 @@ Route::get('/sitemap.xml', function () {
             'changefreq' => 'monthly',
             'priority' => '0.7',
         ],
+        array_filter([
+            'loc' => url('/tutorial'),
+            'changefreq' => 'weekly',
+            'priority' => '0.8',
+            'lastmod' => \App\Support\TutorialVideos::lastUpdated(),
+        ]),
         [
             'loc' => url('/privacy'),
             'changefreq' => 'monthly',
@@ -242,6 +248,22 @@ Route::get('/panduan', function () {
         'ogImageHeight' => $og['height'],
     ]);
 })->name('panduan');
+
+Route::get('/tutorial', function () {
+    app()->setLocale('id');
+
+    $og = LandingSeo::openGraphImage();
+
+    return Inertia::render('Landing/Tutorial', [
+        'maskotUrl' => LandingSeo::maskotAssetUrl(),
+        'canonicalUrl' => url('/tutorial'),
+        'ogImageUrl' => $og['url'],
+        'ogImageType' => $og['mime'],
+        'ogImageWidth' => $og['width'],
+        'ogImageHeight' => $og['height'],
+        'tutorial' => \App\Support\TutorialVideos::payload(),
+    ]);
+})->name('tutorial');
 
 Route::get('/privacy', function () {
     app()->setLocale('id');

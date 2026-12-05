@@ -55,6 +55,9 @@ const waPanelOpen = ref(false);
                                         <Link href="/panduan"><span>Panduan</span></Link>
                                     </li>
                                     <li>
+                                        <Link href="/tutorial"><span>Tutorial</span></Link>
+                                    </li>
+                                    <li>
                                         <!-- Blog dirender Blade (bukan Inertia): tautan biasa, bukan <Link>. -->
                                         <a href="/blog"><span>Blog</span></a>
                                     </li>
@@ -109,6 +112,9 @@ const waPanelOpen = ref(false);
                                     </li>
                                     <li>
                                         <Link href="/panduan"><span>Panduan</span></Link>
+                                    </li>
+                                    <li>
+                                        <Link href="/tutorial"><span>Tutorial</span></Link>
                                     </li>
                                     <li>
                                         <a href="/blog"><span>Blog</span></a>
@@ -372,5 +378,29 @@ const waPanelOpen = ref(false);
 :deep(.xb-header-btn) {
     display: flex;
     gap: 10px;
+}
+</style>
+
+<style>
+/* Kelas `collapse` (Bootstrap) bentrok dengan utilitas Tailwind `.collapse { visibility: collapse }`
+   sehingga menu desktop tersembunyi. Tampil/sembunyinya tetap diatur Bootstrap lewat `display`;
+   `inherit` (bukan `visible`) supaya salinan header sticky yang disembunyikan template tetap tersembunyi. */
+#xb-header-area .main-menu.navbar-collapse.collapse {
+    visibility: inherit;
+}
+
+/* 9 item menu + tombol Masuk/Coba Gratis tidak muat satu baris di layar laptop: rapatkan jaraknya. */
+@media (min-width: 1200px) and (max-width: 1399px) {
+    #xb-header-area .main-menu > ul > li > a {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+@media (min-width: 992px) and (max-width: 1199px) {
+    #xb-header-area .main-menu > ul > li > a {
+        padding-left: 7px;
+        padding-right: 7px;
+        font-size: 14px;
+    }
 }
 </style>
