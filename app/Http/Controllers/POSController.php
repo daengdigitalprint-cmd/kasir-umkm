@@ -53,6 +53,20 @@ use Inertia\Response as InertiaResponse;
 
 class POSController extends Controller
 {
+    /**
+     * Batas nominal bayar per transaksi (Rp 999 miliar). Kolom uang di tabel
+     * `transactions` bertipe decimal(15,2); tanpa batas ini, nominal yang
+     * kepanjangan (mis. barcode ter-scan ke kolom uang diterima) lolos validasi
+     * lalu ditolak MySQL dengan galat SQL mentah.
+     */
+    private const MAX_PAYMENT_AMOUNT = 999999999999;
+
+    private const PAYMENT_AMOUNT_MESSAGES = [
+        'amount_paid.max' => 'Nominal bayar terlalu besar. Periksa lagi uang yang diterima.',
+        'payments.*.amount.max' => 'Nominal bayar terlalu besar. Periksa lagi uang yang diterima.',
+        'tip_amount.max' => 'Nominal tip terlalu besar.',
+    ];
+
     public function index()
     {
         $user = auth()->user();
@@ -476,10 +490,10 @@ class POSController extends Controller
                 // PIN owner/supervisor bila kasir memberi diskon manual di atas batas.
                 'approval_pin' => 'nullable|string|max:12',
                 'payment_method' => 'required|in:cash,card,ewallet,transfer,other,credit',
-                'amount_paid' => 'required|numeric|min:0',
+                'amount_paid' => 'required|numeric|min:0|max:'.self::MAX_PAYMENT_AMOUNT,
                 'payments' => 'nullable|array|max:5',
                 'payments.*.method' => ['required_with:payments', 'string', Rule::in(TransactionPayment::METHODS)],
-                'payments.*.amount' => 'required_with:payments|numeric|min:0.01',
+                'payments.*.amount' => 'required_with:payments|numeric|min:0.01|max:'.self::MAX_PAYMENT_AMOUNT,
                 'payments.*.reference' => 'nullable|string|max:100',
                 'is_credit' => 'nullable|boolean',
                 'customer_id' => 'nullable|integer|exists:customers,id',
@@ -495,7 +509,7 @@ class POSController extends Controller
                 'commission_percent' => 'nullable|numeric|min:0|max:100',
                 'table_reference' => 'nullable|string|max:64',
                 'service_charge_percent' => 'nullable|numeric|min:0|max:100',
-                'tip_amount' => 'nullable|numeric|min:0',
+                'tip_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PAYMENT_AMOUNT,
                 // F10 Pesanan Antar mandiri (kurir sendiri)
                 'delivery' => 'nullable|array',
                 'delivery.recipient_name' => 'nullable|string|max:120',
@@ -521,16 +535,22 @@ class POSController extends Controller
                 'storeId' => 'nullable|integer',
                 'created_at' => 'nullable|string',
                 'barber_user_id' => 'nullable|integer|exists:users,id',
-            ]);
+            ], self::PAYMENT_AMOUNT_MESSAGES);
         } catch (\Illuminate\Validation\ValidationException $e) {
             \Log::error('Validasi POS gagal', [
                 'errors' => $e->errors(),
                 'request_data' => $request->all(),
             ]);
 
+            // Nominal kepanjangan punya pesan sendiri supaya kasir tahu apa yang salah.
+            $amountError = collect(['amount_paid', 'tip_amount'])
+                ->map(fn ($field) => $e->errors()[$field][0] ?? null)
+                ->merge(collect($e->errors())->filter(fn ($_, $key) => str_starts_with($key, 'payments.'))->flatten())
+                ->first(fn ($message) => is_string($message) && str_contains($message, 'terlalu besar'));
+
             return response()->json([
                 'success' => false,
-                'message' => 'Data tidak valid',
+                'message' => $amountError ?: 'Data tidak valid',
                 'errors' => $e->errors(),
             ], 422);
         }
@@ -1755,17 +1775,17 @@ class POSController extends Controller
         try {
             $request->validate([
                 'payment_method' => 'required|in:cash,card,ewallet,transfer,other',
-                'amount_paid' => 'required|numeric|min:0',
+                'amount_paid' => 'required|numeric|min:0|max:'.self::MAX_PAYMENT_AMOUNT,
                 'discount_code' => 'nullable|string|max:100',
                 'service_charge_percent' => 'nullable|numeric|min:0|max:100',
-                'tip_amount' => 'nullable|numeric|min:0',
+                'tip_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PAYMENT_AMOUNT,
                 'split_bill_count' => 'nullable|integer|min:1|max:20',
                 'payments' => 'nullable|array|max:5',
                 'payments.*.method' => ['required_with:payments', 'string', Rule::in(TransactionPayment::METHODS)],
-                'payments.*.amount' => 'required_with:payments|numeric|min:0.01',
+                'payments.*.amount' => 'required_with:payments|numeric|min:0.01|max:'.self::MAX_PAYMENT_AMOUNT,
                 'payments.*.reference' => 'nullable|string|max:100',
                 'customer_id' => 'nullable|integer',
-            ]);
+            ], self::PAYMENT_AMOUNT_MESSAGES);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,

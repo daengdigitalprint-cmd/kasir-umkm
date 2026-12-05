@@ -2776,9 +2776,16 @@ const applyCashSuggestion = (nominal: number) => {
     cashInputTyping.value = false;
 };
 
+/**
+ * Batas nominal uang diterima (Rp 999 miliar, sama dengan batas server).
+ * Mencegah angka kepanjangan — mis. barcode ter-scan ke kolom ini — terkirim.
+ */
+const MAX_CASH_DIGITS = 12;
+
 const numpadInput = (digit: string): void => {
     const current = String(Math.round(amountPaid.value || 0));
     const next = current === '0' ? digit : current + digit;
+    if (next.length > MAX_CASH_DIGITS) return;
     amountPaid.value = Number(next);
 };
 
@@ -2793,10 +2800,15 @@ const cashInputDisplay = computed(() => {
 });
 
 /** Terima ketikan angka dari keyboard fisik; non-digit diabaikan. */
-function onCashInput(raw: string) {
+function onCashInput(input: HTMLInputElement) {
     cashInputTyping.value = true;
-    const digits = raw.replace(/\D/g, '');
+    const digits = input.value.replace(/\D/g, '').slice(0, MAX_CASH_DIGITS);
     amountPaid.value = digits === '' ? 0 : Number(digits);
+    // Digit yang terpotong tidak mengubah amountPaid, jadi Vue tidak merender
+    // ulang; samakan isi kolom secara manual supaya sisa ketikan tidak tertinggal.
+    void nextTick(() => {
+        if (input.value !== cashInputDisplay.value) input.value = cashInputDisplay.value;
+    });
 }
 
 function submitFromCashInput() {
@@ -5714,7 +5726,7 @@ const sendWhatsAppInvoice = () => {
                                                         :inputmode="isTouchScreen() ? 'none' : 'numeric'"
                                                         autocomplete="off"
                                                         :value="cashInputDisplay"
-                                                        @input="onCashInput(($event.target as HTMLInputElement).value)"
+                                                        @input="onCashInput($event.target as HTMLInputElement)"
                                                         @keyup.enter="submitFromCashInput"
                                                         :class="[
                                                             'w-full rounded-lg border-2 bg-white py-2.5 pr-3.5 pl-28 text-right text-2xl font-bold tabular-nums transition-colors sm:rounded-xl sm:px-5 sm:py-4',

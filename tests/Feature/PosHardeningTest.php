@@ -203,3 +203,33 @@ test('halaman POS mengirim komponen menu sekali, bukan disarangkan di tiap produ
         }
     }
 });
+
+// ═══════════════════════════════════════════════════════════════
+// Nominal bayar di luar jangkauan kolom
+// ═══════════════════════════════════════════════════════════════
+
+test('nominal bayar yang kepanjangan ditolak dengan pesan jelas, bukan galat SQL', function () {
+    [$store, $cashier] = makePosStore();
+    $product = makePosProduct($store);
+
+    // Meniru barcode yang ter-scan ke kolom uang diterima.
+    $response = $this->actingAs($cashier)->postJson('/pos/process-payment', [
+        'items' => [[
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 5000,
+            'subtotal' => 5000,
+            'product_name' => $product->name,
+        ]],
+        'payment_method' => 'cash',
+        'amount_paid' => 2600055555666400,
+        'total_amount' => 5000,
+    ]);
+
+    $response->assertStatus(422)->assertJsonPath('success', false);
+
+    expect($response->json('message'))->toContain('terlalu besar')
+        ->and($response->json('message'))->not->toContain('SQLSTATE')
+        ->and(Transaction::query()->where('store_id', $store->id)->count())->toBe(0)
+        ->and((float) $product->fresh()->stock_quantity)->toBe(20.0);
+});
