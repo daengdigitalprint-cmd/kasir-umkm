@@ -101,9 +101,12 @@ function isFreeStarter(store: FollowUpStore): boolean {
     return (slug === 'starter' || slug === 'starter-tahunan') && Number.isFinite(price) && price === 0;
 }
 
-/** Toko dengan paket berbayar (punya paket, dan bukan Starter gratis). */
+/**
+ * Toko dengan paket berbayar (punya paket, dan bukan Starter gratis).
+ * Trial Pro menempelkan paket GrowUp ke toko, tapi selama trial berjalan toko itu belum membayar.
+ */
 function isPaid(store: FollowUpStore): boolean {
-    return !!store.subscription_plan?.slug && !isFreeStarter(store);
+    return !!store.subscription_plan?.slug && !isFreeStarter(store) && !store.pro_trial_active;
 }
 
 function planName(store: FollowUpStore): string {
