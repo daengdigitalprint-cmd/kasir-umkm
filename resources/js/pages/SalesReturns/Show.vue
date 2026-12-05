@@ -36,20 +36,19 @@ const salesReturn = computed(() => props.return);
 const fmt = (v: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);
 const fmtDate = (v: string | null) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const refundLabel: Record<string, string> = { cash: 'Tunai', original: 'Metode asli', store_credit: 'Saldo toko' };
+const typeLabel: Record<string, string> = { full: 'Semua item', partial: 'Sebagian item' };
 </script>
 
 <template>
     <Head title="Detail retur penjualan" />
-    <AdminLayout>
-        <template #header>
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-slate-900">Retur {{ salesReturn.return_number }}</h2>
-                    <p class="text-sm text-slate-500">{{ fmtDate(salesReturn.returned_at) }} · oleh {{ salesReturn.user_name ?? '-' }}</p>
-                </div>
-                <Link href="/sales-returns"><Button variant="ghost" size="sm">Kembali</Button></Link>
+    <AdminLayout title="Detail retur penjualan">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="font-mono text-base font-bold text-slate-900">{{ salesReturn.return_number }}</p>
+                <p class="text-sm text-slate-500">{{ fmtDate(salesReturn.returned_at) }} · oleh {{ salesReturn.user_name ?? '-' }}</p>
             </div>
-        </template>
+            <Link href="/sales-returns"><Button variant="outline" size="sm" class="rounded-xl">Semua retur</Button></Link>
+        </div>
 
         <div class="mt-4 grid gap-4 lg:grid-cols-3">
             <Card class="lg:col-span-2">
@@ -85,7 +84,7 @@ const refundLabel: Record<string, string> = { cash: 'Tunai', original: 'Metode a
                     <CardHeader><CardTitle>Ringkasan</CardTitle></CardHeader>
                     <CardContent class="space-y-2 text-sm">
                         <div class="flex justify-between"><span class="text-slate-500">Transaksi asli</span><span class="font-medium">{{ salesReturn.transaction?.transaction_number ?? '-' }}</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Tipe retur</span><span class="font-medium capitalize">{{ salesReturn.return_type }}</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Tipe retur</span><span class="font-medium">{{ typeLabel[salesReturn.return_type] ?? salesReturn.return_type }}</span></div>
                         <div class="flex justify-between"><span class="text-slate-500">Metode refund</span><span class="font-medium">{{ refundLabel[salesReturn.refund_method] ?? salesReturn.refund_method }}</span></div>
                         <div class="flex justify-between"><span class="text-slate-500">Pelanggan</span><span class="font-medium">{{ salesReturn.customer?.name ?? '-' }}</span></div>
                         <div class="flex justify-between border-t pt-2"><span class="text-slate-500">Total refund</span><span class="text-base font-bold text-red-600">{{ fmt(salesReturn.total_amount) }}</span></div>

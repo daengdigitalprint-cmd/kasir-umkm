@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashTransaction;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SalesReturn;
@@ -29,16 +30,23 @@ class SalesReturnController extends Controller
         $store = $request->user()->store;
         abort_unless($store, 404);
 
+        // Retur selalu untuk satu transaksi tertentu: tanpa transaction_id, arahkan ke Riwayat Transaksi
+        // supaya pengguna memilih transaksinya (bukan transaksi pertama yang kebetulan ditemukan).
+        if (! $request->query('transaction_id')) {
+            return redirect()->route('pos.transactions')
+                ->with('info', 'Pilih transaksi yang mau diretur, lalu klik tombol Retur di barisnya.');
+        }
+
         $transaction = Transaction::query()
             ->where('store_id', $store->id)
             ->where('status', 'completed')
-            ->whereNull('is_void')
+            ->where(fn ($q) => $q->whereNull('is_void')->orWhere('is_void', false))
             ->with(['items.product', 'customer'])
-            ->when($request->query('transaction_id'), fn ($q, $id) => $q->where('id', $id))
+            ->where('id', $request->query('transaction_id'))
             ->first();
 
         if (! $transaction) {
-            return redirect()->route('transactions.index')->with('error', 'Transaksi tidak ditemukan atau sudah dibatalkan.');
+            return redirect()->route('pos.transactions')->with('error', 'Transaksi tidak ditemukan atau sudah dibatalkan.');
         }
 
         // Kuota retur per baris: qty terjual - qty sudah diretur.
@@ -76,7 +84,7 @@ class SalesReturnController extends Controller
             'transaction' => [
                 'id' => $transaction->id,
                 'transaction_number' => $transaction->transaction_number,
-                'completed_at' => $transaction->completed_at?->toDateTimeString(),
+                'completed_at' => $transaction->completed_at?->toIso8601String(),
                 'payment_method' => $transaction->payment_method,
                 'customer' => $transaction->customer ? [
                     'id' => $transaction->customer->id,
@@ -114,7 +122,7 @@ class SalesReturnController extends Controller
             ->where('store_id', $store->id)
             ->where('id', $validated['transaction_id'])
             ->where('status', 'completed')
-            ->whereNull('is_void')
+            ->where(fn ($q) => $q->whereNull('is_void')->orWhere('is_void', false))
             ->with('items')
             ->firstOrFail();
 
@@ -183,12 +191,14 @@ class SalesReturnController extends Controller
             throw new \RuntimeException('Nilai retur tidak boleh nol.');
         }
 
+        $shiftId = $this->activeShiftId($store);
+
         $return = SalesReturn::create([
             'store_id' => $store->id,
             'transaction_id' => $transaction->id,
             'customer_id' => $transaction->customer_id,
             'user_id' => $request->user()->id,
-            'cash_shift_id' => $this->activeShiftId($store),
+            'cash_shift_id' => $shiftId,
             'return_type' => $this->isFullReturn($transaction, $lines) ? 'full' : 'partial',
             'subtotal' => collect($returnLinesPayload)->sum('line_total'),
             'tax_amount' => 0,
@@ -229,6 +239,22 @@ class SalesReturnController extends Controller
                 'refund_method' => $validated['refund_method'],
             ],
         );
+
+        // Refund tunai keluar dari laci: catat sebagai uang keluar di shift yang sedang buka supaya
+        // kas seharusnya saat tutup shift ikut berkurang (tanpa ini kas selalu tampak kurang).
+        // Jurnalnya sudah dibuat postSalesReturn di bawah, jadi tidak diposting lagi di sini.
+        if ($validated['refund_method'] === 'cash' && $shiftId) {
+            CashTransaction::create([
+                'store_id' => $store->id,
+                'user_id' => $request->user()->id,
+                'cash_shift_id' => $shiftId,
+                'type' => CashTransaction::TYPE_OUT,
+                'category' => CashTransaction::CATEGORY_NON_EXPENSE,
+                'amount' => $totalRefund,
+                'party_name' => $transaction->customer?->name,
+                'notes' => 'Refund retur '.$return->return_number.' (transaksi '.$transaction->transaction_number.')',
+            ]);
+        }
 
         // Jurnal retur (no-op bila modul akuntansi mati).
         JournalPoster::postSalesReturn($store, $return);
@@ -344,7 +370,7 @@ class SalesReturnController extends Controller
             ->map(fn (SalesReturn $r) => [
                 'id' => $r->id,
                 'return_number' => $r->return_number,
-                'returned_at' => $r->returned_at?->toDateTimeString(),
+                'returned_at' => $r->returned_at?->toIso8601String(),
                 'transaction_number' => $r->transaction?->transaction_number,
                 'customer_name' => $r->customer?->name,
                 'total_amount' => (float) $r->total_amount,
@@ -377,14 +403,14 @@ class SalesReturnController extends Controller
                 'return_number' => $salesReturn->return_number,
                 'return_type' => $salesReturn->return_type,
                 'refund_method' => $salesReturn->refund_method,
-                'returned_at' => $salesReturn->returned_at?->toDateTimeString(),
+                'returned_at' => $salesReturn->returned_at?->toIso8601String(),
                 'total_amount' => (float) $salesReturn->total_amount,
                 'subtotal' => (float) $salesReturn->subtotal,
                 'notes' => $salesReturn->notes,
                 'transaction' => $salesReturn->transaction ? [
                     'id' => $salesReturn->transaction->id,
                     'transaction_number' => $salesReturn->transaction->transaction_number,
-                    'completed_at' => $salesReturn->transaction->completed_at?->toDateTimeString(),
+                    'completed_at' => $salesReturn->transaction->completed_at?->toIso8601String(),
                     'payment_method' => $salesReturn->transaction->payment_method,
                 ] : null,
                 'customer' => $salesReturn->customer ? [

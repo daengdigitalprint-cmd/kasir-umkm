@@ -33,14 +33,12 @@ const refundLabel: Record<string, string> = {
 
 <template>
     <Head title="Retur penjualan" />
-    <AdminLayout>
-        <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-lg font-semibold text-slate-900">Retur Penjualan</h2>
-                <Link href="/sales-returns/create"><Button size="sm">Buat Retur</Button></Link>
-            </div>
-        </template>
+    <AdminLayout title="Retur penjualan">
         <ReportTabs active="ringkasan" />
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Barang yang dikembalikan pembeli. Buat retur dari tombol <b>Retur</b> di Riwayat Transaksi.</p>
+            <Link href="/pos/transactions"><Button size="sm" class="rounded-xl">Buat Retur</Button></Link>
+        </div>
         <div class="mt-4">
             <Card>
                 <CardHeader><CardTitle>Riwayat retur penjualan</CardTitle></CardHeader>

@@ -97,16 +97,18 @@ const submit = () => {
 
 <template>
     <Head title="Buat retur penjualan" />
-    <AdminLayout>
-        <template #header>
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-slate-900">Buat Retur Penjualan</h2>
-                    <p class="text-sm text-slate-500">Transaksi {{ transaction.transaction_number }} — {{ transaction.completed_at ? new Date(transaction.completed_at).toLocaleString('id-ID') : '' }}</p>
-                </div>
-                <Link href="/sales-returns"><Button variant="ghost" size="sm">Riwayat</Button></Link>
+    <AdminLayout title="Buat retur penjualan">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="text-sm text-slate-500">Transaksi</p>
+                <p class="font-mono text-base font-bold text-slate-900">{{ transaction.transaction_number }}</p>
+                <p class="text-sm text-slate-500">
+                    {{ transaction.completed_at ? new Date(transaction.completed_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '' }}
+                    <template v-if="transaction.customer"> · {{ transaction.customer.name }}</template>
+                </p>
             </div>
-        </template>
+            <Link href="/sales-returns"><Button variant="outline" size="sm" class="rounded-xl">Riwayat retur</Button></Link>
+        </div>
 
         <div class="mt-4 grid gap-4 lg:grid-cols-3">
             <Card class="lg:col-span-2">
@@ -118,12 +120,12 @@ const submit = () => {
                         v-for="d in drafts"
                         :key="d.item_id"
                         class="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
-                        :class="d.include ? 'border-slate-400 bg-slate-50' : 'border-slate-200'"
+                        :class="d.include ? 'border-violet-300 bg-violet-50' : 'border-slate-200'"
                     >
                         <input
                             v-model="d.include"
                             type="checkbox"
-                            class="h-4 w-4 rounded border-slate-300"
+                            class="h-4 w-4 rounded border-slate-300 accent-primary"
                             :disabled="d.max_returnable <= 0"
                         />
                         <div class="min-w-0 flex-1">

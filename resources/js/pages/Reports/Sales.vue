@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import ReportTabs from '@/components/ReportTabs.vue';
 import ReportExportButton from '@/components/ReportExportButton.vue';
@@ -7,9 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Receipt, Trash2, FileText, Pencil, Ban, Store } from 'lucide-vue-next';
+import { Receipt, Trash2, FileText, Pencil, Ban, Store, Undo2 } from 'lucide-vue-next';
 import { confirmDialog, toastSuccess, toastError } from '@/lib/swal';
-import { ref, reactive, watch, onMounted, onUnmounted } from 'vue';
+import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import InvoiceModal from '@/components/InvoiceModal.vue';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -105,6 +105,11 @@ const props = withDefaults(
         hasApprovalPin: false,
     },
 );
+
+// Retur penjualan hanya untuk pengguna back-office (sama dengan middleware rute sales-returns).
+const page = usePage();
+const canReturn = computed(() => Boolean((page.props as { abilities?: { backoffice?: boolean } }).abilities?.backoffice));
+const returnUrl = (id: number) => `/sales-returns/create?transaction_id=${id}`;
 
 const filterStart = ref(props.dateRange.start_date);
 const filterEnd = ref(props.dateRange.end_date);
@@ -544,7 +549,7 @@ async function saveEditTransaction() {
                                 class="min-w-0 text-left"
                                 @click="openInvoiceModal(t.id)"
                             >
-                                <span class="block truncate font-mono text-xs text-teal-700" :class="{ 'line-through text-slate-400': t.is_void }">
+                                <span class="block truncate font-mono text-xs text-primary" :class="{ 'line-through text-slate-400': t.is_void }">
                                     {{ t.transaction_number }}
                                 </span>
                                 <span class="block text-xs text-slate-500">
@@ -568,6 +573,11 @@ async function saveEditTransaction() {
                             >
                                 <Pencil class="h-3 w-3" /> Edit
                             </Button>
+                            <Link v-if="canReturn" :href="returnUrl(t.id)">
+                                <Button variant="outline" size="sm" class="h-8 gap-1 rounded-lg border-violet-200 px-2 text-primary">
+                                    <Undo2 class="h-3 w-3" /> Retur
+                                </Button>
+                            </Link>
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -607,7 +617,7 @@ async function saveEditTransaction() {
                     <tbody>
                         <tr v-for="t in transactions.data" :key="t.id" class="border-b border-slate-100">
                             <td class="py-3 pr-4 font-mono text-xs">
-                                <button @click="openInvoiceModal(t.id)" class="hover:underline text-teal-700 text-left cursor-pointer" :class="{ 'line-through text-slate-400': t.is_void }">
+                                <button @click="openInvoiceModal(t.id)" class="hover:underline text-primary text-left cursor-pointer" :class="{ 'line-through text-slate-400': t.is_void }">
                                     {{ t.transaction_number }}
                                 </button>
                                 <span v-if="t.is_void" class="ml-1 inline-flex items-center rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700">VOID</span>
@@ -633,6 +643,15 @@ async function saveEditTransaction() {
                                         >
                                             <Pencil class="h-3 w-3" />
                                         </Button>
+                                        <Link v-if="canReturn" :href="returnUrl(t.id)" title="Retur penjualan (barang dikembalikan)">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                class="h-7 px-2 rounded-lg text-primary border-violet-200 hover:bg-violet-50 hover:border-violet-300"
+                                            >
+                                                <Undo2 class="h-3 w-3" />
+                                            </Button>
+                                        </Link>
                                         <Button
                                             variant="outline"
                                             size="sm"
@@ -656,8 +675,18 @@ async function saveEditTransaction() {
                                 </div>
                             </td>
                             <td v-else class="py-3 text-center">
+                                <div v-if="!t.is_void" class="flex items-center justify-center gap-1">
+                                <Link v-if="canReturn" :href="returnUrl(t.id)">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        class="h-7 gap-1 rounded-lg border-violet-200 px-2 text-primary hover:border-violet-300 hover:bg-violet-50"
+                                        title="Retur penjualan (barang dikembalikan)"
+                                    >
+                                        <Undo2 class="h-3 w-3" /> Retur
+                                    </Button>
+                                </Link>
                                 <Button
-                                    v-if="!t.is_void"
                                     variant="outline"
                                     size="sm"
                                     class="h-7 gap-1 rounded-lg border-amber-200 px-2 text-amber-600 hover:border-amber-300 hover:bg-amber-50"
@@ -666,6 +695,7 @@ async function saveEditTransaction() {
                                 >
                                     <Ban class="h-3 w-3" /> Void
                                 </Button>
+                                </div>
                                 <span v-else class="text-xs text-slate-400" :title="t.void_reason || ''">Dibatalkan</span>
                             </td>
                         </tr>
