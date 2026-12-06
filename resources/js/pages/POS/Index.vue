@@ -3211,8 +3211,57 @@ function openSaveOrderDrawer() {
 }
 
 async function cancelOpenBill(bill: OpenBill) {
-    const reason = window.prompt('Alasan pembatalan (opsional):');
-    if (reason === null) return; // user batal prompt
+    // Nama pelanggan & meja diketik kasir → wajib di-escape sebelum masuk ke html dialog.
+    const esc = (s: unknown) =>
+        String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+    const who = [bill.customer_name, bill.table_reference ? `Meja ${bill.table_reference}` : null].filter(Boolean).join(' · ');
+
+    const result = await Swal.fire({
+        icon: 'warning',
+        title: 'Batalkan pesanan ini?',
+        html: `
+            <div class="text-left">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            ${who ? `<p class="truncate text-sm font-semibold text-slate-900">${esc(who)}</p>` : ''}
+                            <p class="font-mono text-xs text-slate-500">${esc(bill.transaction_number)}</p>
+                        </div>
+                        <div class="flex-shrink-0 text-right">
+                            <p class="text-sm font-bold text-slate-900">${esc(formatCurrency(bill.total_amount))}</p>
+                            <p class="text-xs text-slate-500">${esc(bill.items_count)} item</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="mt-3 text-sm text-slate-600">
+                    Pesanan akan dihapus dari daftar <b>Pesanan Belum Bayar</b> dan tidak bisa dikembalikan.
+                </p>
+                <p class="mt-3 text-sm font-medium text-slate-700">
+                    Alasan pembatalan <span class="font-normal text-slate-400">(opsional)</span>
+                </p>
+            </div>
+        `,
+        input: 'text',
+        inputPlaceholder: 'Mis. pelanggan batal pesan, salah input',
+        inputAttributes: { maxlength: '200', autocapitalize: 'sentences', 'aria-label': 'Alasan pembatalan' },
+        showCancelButton: true,
+        confirmButtonText: 'Ya, batalkan pesanan',
+        cancelButtonText: 'Tidak jadi',
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#64748b',
+        reverseButtons: true,
+        focusCancel: false,
+        customClass: {
+            popup: 'rounded-2xl shadow-2xl font-sans',
+            title: 'text-lg font-bold text-slate-900',
+            htmlContainer: 'text-sm text-slate-600',
+            input: 'mt-2 w-full px-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500',
+            confirmButton: 'px-5 py-2 rounded-xl font-semibold',
+            cancelButton: 'px-5 py-2 rounded-xl font-semibold',
+        },
+    });
+    if (!result.isConfirmed) return;
+    const reason = String(result.value ?? '');
 
     try {
         const res = await fetch(`/pos/order-holds/${bill.id}/cancel`, {
