@@ -3696,9 +3696,11 @@ async function payActiveOpenBill() {
         const payload: Record<string, unknown> = {
             ...buildPaymentFields(),
             discount_code: appliedDiscount.value?.code || null,
+            loyalty_voucher_code: appliedLoyaltyVoucher.value?.code || null,
             customer_id: stampCustomer.value?.id ?? null,
-            // Isi keranjang terkini: menu yang ditambahkan setelah bill dibuka ikut tertagih.
-            items: cartToHoldItems(),
+            // Isi keranjang terkini: menu yang ditambahkan setelah bill dibuka ikut tertagih,
+            // beserta diskon manual per barang (urutan sama dengan keranjang).
+            items: cartToHoldItems().map((line, i) => ({ ...line, line_discount: effectiveLineDiscount(cart.value[i]) })),
         };
         if (props.store?.fnb_enabled) {
             payload.service_charge_percent = serviceChargePercent.value;
@@ -3707,17 +3709,35 @@ async function payActiveOpenBill() {
             if (sb >= 2) payload.split_bill_count = sb;
         }
 
-        const res = await fetch(`/pos/order-holds/${activePreOrderId.value}/pay`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': csrfTokenPos(),
-            },
-            body: JSON.stringify(payload),
-        });
-        const rawBody = await res.text();
+        const sendPay = () =>
+            fetch(`/pos/order-holds/${activePreOrderId.value}/pay`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': csrfTokenPos(),
+                },
+                body: JSON.stringify(payload),
+            });
+        let res = await sendPay();
+        let rawBody = await res.text();
+        // Diskon kasir di atas batas: minta PIN owner/supervisor lalu kirim ulang (maks. 3x).
+        for (let attempt = 0; attempt < 3; attempt++) {
+            let parsed: Record<string, unknown> = {};
+            try {
+                parsed = rawBody ? JSON.parse(rawBody) : {};
+            } catch {
+                break;
+            }
+            const pinError = (parsed.errors as Record<string, string[]> | undefined)?.approval_pin?.[0];
+            if (res.status !== 422 || !pinError || /belum mengatur PIN/.test(pinError)) break;
+            const pin = await promptApprovalPin('Perlu persetujuan', pinError);
+            if (!pin) return;
+            payload.approval_pin = pin;
+            res = await sendPay();
+            rawBody = await res.text();
+        }
         let result: Record<string, unknown> = {};
         try {
             result = rawBody ? JSON.parse(rawBody) : {};

@@ -1905,6 +1905,9 @@ class POSController extends Controller
                 'items.*.quantity' => ['required_with:items', 'numeric', 'min:0.0001'],
                 'items.*.modifiers' => 'nullable|array',
                 'items.*.notes' => 'nullable|string|max:150',
+                'items.*.line_discount' => 'nullable|numeric|min:0',
+                'loyalty_voucher_code' => 'nullable|string|max:40',
+                'approval_pin' => 'nullable|string|max:20',
                 'payments' => 'nullable|array|max:5',
                 'payments.*.method' => ['required_with:payments', 'string', Rule::in(TransactionPayment::METHODS)],
                 'payments.*.amount' => 'required_with:payments|numeric|min:0.01|max:'.self::MAX_PAYMENT_AMOUNT,
@@ -1956,30 +1959,79 @@ class POSController extends Controller
                 $itemsChanged = true;
             }
 
+            // Urut id = urutan baris keranjang yang baru ditulis (untuk mencocokkan diskon per baris).
             $items = TransactionItem::query()
                 ->where('transaction_id', $transaction->id)
                 ->with(['product', 'productVariant'])
+                ->orderBy('id')
                 ->get();
 
             // Hitung ulang diskon, service charge, tip, dan pajak dari data tersimpan.
             $subtotal = (float) $transaction->subtotal;
             $fnb = FnBFeatures::enabled($store);
 
-            // Kode diskon dihitung dengan aturan yang sama seperti transaksi kasir biasa.
-            $discountLines = $items->filter(fn (TransactionItem $i) => $i->product !== null)
-                ->map(fn (TransactionItem $i) => [
+            // Diskon manual per baris dari kasir: aturan sama seperti transaksi biasa
+            // (modul Diskon per Produk aktif, maksimal sebesar nilai baris, PIN bila di atas batas kasir).
+            $requestItems = $itemsChanged ? array_values($request->input('items')) : [];
+            $productDiscountEnabled = ProductDiscountFeatures::enabled($store);
+            $cashierDiscountLimit = $user->canAccessBackOffice() ? null : \App\Support\CashDrawerSettings::cashierDiscountLimit($store);
+            $needsDiscountApproval = false;
+            $lineDiscountTotal = 0.0;
+            $discountLines = [];
+            foreach ($items->values() as $idx => $i) {
+                if (! $i->product) {
+                    continue;
+                }
+                $lineTotal = (float) $i->total_price;
+                $lineDiscount = $productDiscountEnabled
+                    ? max(0.0, min(round((float) ($requestItems[$idx]['line_discount'] ?? 0), 2), $lineTotal))
+                    : 0.0;
+                if ($cashierDiscountLimit !== null && $lineDiscount > 0
+                    && $lineDiscount > round($lineTotal * $cashierDiscountLimit / 100, 2)) {
+                    $needsDiscountApproval = true;
+                }
+                $lineDiscountTotal += $lineDiscount;
+                $discountLines[$idx] = [
                     'product' => $i->product,
                     'variant' => $i->productVariant,
                     'quantity' => ProductQuantity::normalizeStorageAmount($i->product, (string) $i->quantity),
-                    'line_total' => (float) $i->total_price,
-                    'line_discount' => 0.0,
+                    'line_total' => $lineTotal,
+                    'line_discount' => $lineDiscount,
                     'item' => $i,
-                ])->all();
+                ];
+            }
+            $lineDiscountTotal = round($lineDiscountTotal, 2);
+            if ($needsDiscountApproval) {
+                if (! \App\Support\CashDrawerSettings::hasApprovalPin($store)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'approval_pin' => "Diskon di atas {$cashierDiscountLimit}% per barang perlu PIN persetujuan, tetapi toko belum mengatur PIN. Minta admin/manajer, atau atur PIN di Kas Masuk/Keluar → Pengaturan.",
+                    ]);
+                }
+                if ($pinError = \App\Support\CashDrawerSettings::checkApprovalPin($store, $user, $request->input('approval_pin'))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'approval_pin' => "Diskon di atas {$cashierDiscountLimit}% per barang perlu persetujuan. {$pinError}",
+                    ]);
+                }
+            }
+            $netSubtotal = max(0.0, round($subtotal - $lineDiscountTotal, 2));
+
+            // Kode diskon dihitung dengan aturan yang sama seperti transaksi kasir biasa.
             [
                 'model' => $discountModel,
                 'amount' => $discountAmount,
                 'allocation' => $discountAllocation,
-            ] = $this->resolveDiscountCode($store, $request->input('discount_code'), $discountLines, $subtotal);
+            ] = $this->resolveDiscountCode($store, $request->input('discount_code'), $discountLines, $netSubtotal);
+
+            $afterDiscount = max(0.0, round($netSubtotal - $discountAmount, 2));
+
+            // Voucher loyalitas: dikunci (lockForUpdate) sampai transaksi selesai agar tidak terpakai dua kali.
+            $voucherRedemption = null;
+            $voucherAmount = 0.0;
+            if ($request->filled('loyalty_voucher_code')) {
+                $voucherRedemption = app(LoyaltyService::class)->previewVoucher($store, $request->input('loyalty_voucher_code'));
+                $voucherAmount = min(round((float) $voucherRedemption->voucher_value, 2), $afterDiscount);
+                $afterDiscount = round($afterDiscount - $voucherAmount, 2);
+            }
 
             $svcPct = 0.0;
             if ($fnb) {
@@ -1988,7 +2040,6 @@ class POSController extends Controller
                     ? FnBFeatures::defaultServiceChargePercent($store)
                     : max(0.0, min(100.0, (float) $rawSvc));
             }
-            $afterDiscount = max(0.0, round($subtotal - $discountAmount, 2));
             $serviceChargeAmount = $fnb && $svcPct > 0 ? round($afterDiscount * ($svcPct / 100), 2) : 0.0;
 
             $taxRate = ($store->tax_enabled && $store->tax_rate) ? (float) $store->tax_rate : 0.0;
@@ -2036,6 +2087,13 @@ class POSController extends Controller
             if ($splitDetails) {
                 $details = array_merge($details, $splitDetails);
             }
+            if ($voucherRedemption) {
+                $details['loyalty_voucher'] = [
+                    'code' => $voucherRedemption->voucher_code,
+                    'amount' => $voucherAmount,
+                    'redemption_id' => $voucherRedemption->id,
+                ];
+            }
 
             $transaction->update([
                 'cash_shift_id' => $cashShiftId,
@@ -2045,7 +2103,7 @@ class POSController extends Controller
                 'payment_status' => 'paid',
                 'payment_method' => $this->dominantPaymentMethod($paymentLines, $request->payment_method),
                 'discount_id' => $discountModel?->id,
-                'discount_amount' => $discountAmount,
+                'discount_amount' => round($discountAmount + $lineDiscountTotal, 2),
                 'service_charge_percent' => $svcPct > 0 ? round($svcPct, 2) : null,
                 'service_charge_amount' => $serviceChargeAmount,
                 'tax_amount' => $taxAmount,
@@ -2061,12 +2119,16 @@ class POSController extends Controller
             $transaction->payments()->delete();
             $this->storePaymentLines($transaction, $paymentLines, $amountPaid, $totalAmount);
 
-            // Promo Beli X Gratis Y: unit gratis & diskon per baris, sama seperti transaksi biasa.
-            foreach ($discountAllocation['allocations'] as $idx => $alloc) {
-                $discountLines[$idx]['item']->update([
-                    'free_quantity' => $alloc['free_quantity'],
-                    'discount_amount' => round((float) $alloc['discount_amount'], 2),
-                ]);
+            // Diskon per baris (manual + Beli X Gratis Y) & unit gratis, sama seperti transaksi biasa.
+            foreach ($discountLines as $idx => $line) {
+                $alloc = $discountAllocation['allocations'][$idx] ?? null;
+                $itemDiscount = round((float) ($alloc['discount_amount'] ?? 0) + $line['line_discount'], 2);
+                if ($alloc || $itemDiscount > 0) {
+                    $line['item']->update([
+                        'free_quantity' => $alloc['free_quantity'] ?? '0.0000',
+                        'discount_amount' => $itemDiscount,
+                    ]);
+                }
             }
             if ($discountModel && $discountAmount > 0) {
                 $discountModel->increment('used_count');
@@ -2112,6 +2174,18 @@ class POSController extends Controller
                     $transaction->update(['customer_id' => $payCustomer->id]);
                     $transaction->load('customer');
                 }
+            }
+
+            // Voucher melekat pada satu pelanggan: pakai pemiliknya bila bill belum berpelanggan.
+            if ($voucherRedemption) {
+                if ($transaction->customer_id && (int) $transaction->customer_id !== (int) $voucherRedemption->customer_id) {
+                    throw new \Exception('Voucher bukan milik pelanggan yang dipilih.');
+                }
+                if (! $transaction->customer_id) {
+                    $transaction->update(['customer_id' => $voucherRedemption->customer_id]);
+                }
+                $transaction->load('customer');
+                app(LoyaltyService::class)->markVoucherUsed($store, $voucherRedemption->voucher_code, $transaction->customer, $transaction);
             }
 
             if ($transaction->customer) {
@@ -2168,6 +2242,15 @@ class POSController extends Controller
                 'message' => 'Pembayaran berhasil',
                 'transaction' => $payload,
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+
+            // Kasir memakai errors.approval_pin untuk meminta PIN persetujuan lalu mengirim ulang.
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?: 'Data tidak valid',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
 
