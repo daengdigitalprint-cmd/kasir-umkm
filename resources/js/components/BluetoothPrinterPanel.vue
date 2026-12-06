@@ -119,7 +119,7 @@ async function handleBrowserScan() {
                     v-for="role in (['cashier', 'kitchen'] as PrinterRole[])"
                     :key="role"
                     class="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-bold transition-all"
-                    :class="activeTab === role ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'"
+                    :class="activeTab === role ? 'bg-white shadow-sm text-primary' : 'text-slate-500 hover:text-slate-700'"
                     @click="activeTab = role"
                 >
                     <Receipt v-if="role === 'cashier'" class="h-4 w-4" />
@@ -129,10 +129,13 @@ async function handleBrowserScan() {
             </div>
 
             <!-- APK Android -->
-            <div v-if="isAndroid" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+            <div v-if="isAndroid" class="rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs text-violet-800">
                 <div class="flex items-start gap-2">
                     <Smartphone class="mt-0.5 h-4 w-4 shrink-0" />
-                    <p>Pair printer di <strong>Settings → Bluetooth</strong> Android, lalu pilih untuk <strong>{{ activeTab === 'cashier' ? 'Kasir' : 'Dapur' }}</strong>.</p>
+                    <p>
+                        Pasangkan (pair) printer dulu di <strong>Setelan → Bluetooth</strong> HP, lalu pilih untuk
+                        <strong>{{ activeTab === 'cashier' ? 'Kasir' : 'Dapur' }}</strong>. Pengaturan ini tersimpan di perangkat ini.
+                    </p>
                 </div>
             </div>
 
@@ -175,7 +178,7 @@ async function handleBrowserScan() {
                             :key="device.id"
                             type="button"
                             class="flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all"
-                            :class="selectedPrinter?.id === device.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300'"
+                            :class="selectedPrinter?.id === device.id ? 'border-primary bg-violet-50 ring-1 ring-primary' : 'border-slate-200 hover:border-slate-300'"
                             @click="handleConnect(device)"
                         >
                             <div>

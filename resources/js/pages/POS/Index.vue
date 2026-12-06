@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { queueOfflineSale, setOfflineCashierId, useOfflineSync } from '@/composables/useOfflineSync';
 import { useAllowsAdvancedRetail } from '@/composables/usePlanLimits';
-import { usePrinter } from '@/composables/usePrinter';
+import { usePrinter, type PrinterRole } from '@/composables/usePrinter';
 import { useProductCache } from '@/composables/useProductCache';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { imageUrlToEscPosRaster, printableDotsFor, receiptLinesToEscPos } from '@/lib/escPosEncode';
@@ -555,11 +555,15 @@ onUnmounted(() => {
 const {
     isAvailable: canPrintBluetooth,
     isConnected: isPrinterConnected,
+    isKitchenConnected: isKitchenPrinterConnected,
     isPrinting: isPrinterPrinting,
     initialize: initializePrinter,
     printEscPosBytes,
     kickDrawer,
 } = usePrinter();
+
+/** Printer untuk KOT: printer Dapur bila terhubung, kalau tidak printer Kasir. null = belum ada printer Bluetooth. */
+const kotPrinterRole = (): PrinterRole | null => (isKitchenPrinterConnected.value ? 'kitchen' : isPrinterConnected.value ? 'cashier' : null);
 
 /**
  * Komponen menu dikirim server sekali sebagai daftar terpisah (satu bahan dipakai
@@ -3157,7 +3161,8 @@ async function printKotForTransaction(opts: {
     const r = mergeReceiptConfig(null, (props.store?.receipt ?? defaultReceiptFallback()) as Partial<ReceiptConfig>);
     const paper: 58 | 80 = r.paper_width_mm === 58 ? 58 : 80;
 
-    if (isPrinterConnected.value) {
+    const kotRole = kotPrinterRole();
+    if (kotRole) {
         try {
             const lines = buildKotPlainLines({
                 storeName: String(props.store?.receipt?.header_name ?? props.store?.name ?? 'Toko'),
@@ -3171,11 +3176,12 @@ async function printKotForTransaction(opts: {
                 paperWidthMm: paper,
             });
             const bytes = receiptLinesToEscPos(lines);
-            const printed = await printEscPosBytes(bytes, 'kitchen');
-            if (printed) {
+            const printed = await printEscPosBytes(bytes, kotRole);
+            if (printed.success) {
                 void toastSuccess('KOT berhasil dicetak ke printer Bluetooth.', 3000);
                 return;
             }
+            console.warn('[kot] Bluetooth gagal, fallback browser:', printed.error);
         } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             console.warn('[kot] Bluetooth gagal, fallback browser:', msg);
@@ -3975,8 +3981,10 @@ const printKitchenTicketFromResponse = async () => {
         modifiers: i.modifiers as Array<{ label?: string }> | null | undefined,
     }));
 
-    // Jika printer terhubung (Android bridge atau Web BLE), cetak via Bluetooth
-    if (isPrinterConnected.value) {
+    // Jika printer terhubung (Android bridge atau Web BLE), cetak via Bluetooth:
+    // printer Dapur bila ada, kalau tidak printer Kasir.
+    const kotRole = kotPrinterRole();
+    if (kotRole) {
         try {
             const lines = buildKotPlainLines({
                 storeName: String(tx.store?.name ?? props.store?.name ?? 'Toko'),
@@ -3990,11 +3998,12 @@ const printKitchenTicketFromResponse = async () => {
                 paperWidthMm: paper,
             });
             const bytes = receiptLinesToEscPos(lines);
-            const printed = await printEscPosBytes(bytes, 'kitchen');
-            if (printed) {
+            const printed = await printEscPosBytes(bytes, kotRole);
+            if (printed.success) {
                 void toastSuccess('KOT berhasil dicetak ke printer Bluetooth.', 3000);
                 return;
             }
+            throw new Error(printed.error ?? 'Gagal mencetak KOT');
         } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             const isPairingError =

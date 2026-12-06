@@ -96,9 +96,10 @@ declare global {
     interface Window {
         BluetoothPrint?: AndroidBluetoothPrintBridge;
         __btCallback?: (
-            action: 'scan' | 'connect' | 'print',
+            action: 'scan' | 'connect' | 'print' | 'drawer',
             success: boolean,
-            data: AndroidBluetoothPrinterDevice[] | string | null,
+            // connect sukses: { role, mac }; print: 'cashier' | 'kitchen'; scan: daftar perangkat.
+            data: AndroidBluetoothPrinterDevice[] | { role?: string; mac?: string } | string | null,
             errMsg: string | null,
         ) => void;
     }

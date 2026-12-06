@@ -109,6 +109,31 @@ function clearSavedPrinter(role: PrinterRole) {
     printerStates[role].isConnected = false;
 }
 
+/**
+ * Urutan peran yang sedang menunggu hasil connect dari APK. Callback connect gagal
+ * tidak membawa peran (data null), jadi peran diambil dari antrean ini.
+ */
+const pendingConnectRoles: PrinterRole[] = [];
+
+function androidConnect(mac: string, role: PrinterRole) {
+    pendingConnectRoles.push(role);
+    window.BluetoothPrint?.connect(mac, role);
+}
+
+/** Peran printer dari data callback APK: 'kitchen' | { role: 'kitchen', mac } | null. */
+function callbackRole(action: string, data: unknown): PrinterRole {
+    let raw: unknown = null;
+    if (typeof data === 'string') raw = data;
+    else if (data && typeof data === 'object' && !Array.isArray(data)) raw = (data as { role?: unknown }).role;
+    if (action === 'connect') {
+        const known = raw === 'kitchen' || raw === 'cashier' ? (raw as PrinterRole) : (pendingConnectRoles[0] ?? 'cashier');
+        const at = pendingConnectRoles.indexOf(known);
+        if (at >= 0) pendingConnectRoles.splice(at, 1);
+        return known;
+    }
+    return raw === 'kitchen' ? 'kitchen' : 'cashier';
+}
+
 let androidPrintResolvers: Record<string, ((res: PrintResult) => void) | null> = {
     cashier: null,
     kitchen: null
@@ -119,8 +144,7 @@ function installAndroidCallback() {
     callbackInstalled = true;
 
     window.__btCallback = (action, success, data, errMsg) => {
-        const roleStr = typeof data === 'string' ? data : 'cashier';
-        const role = (roleStr === 'kitchen' ? 'kitchen' : 'cashier') as PrinterRole;
+        const role = callbackRole(action, data);
 
         if (action === 'print') {
             printerStates[role].isPrinting = false;
@@ -181,7 +205,7 @@ function ensureListeners() {
                 const dev = printerStates[role].selectedPrinter;
                 if (dev && !printerStates[role].isConnected && !printerStates[role].isLoading) {
                     printerStates[role].isLoading = true;
-                    window.BluetoothPrint?.connect(dev.mac ?? dev.id, role);
+                    androidConnect(dev.mac ?? dev.id, role);
                 }
             });
         }
@@ -247,7 +271,7 @@ export function usePrinter() {
         printerStates[role].isLoading = true;
         printerStates[role].selectedPrinter = device;
         savePrinter(role, device);
-        window.BluetoothPrint.connect(device.mac ?? device.id, role);
+        androidConnect(device.mac ?? device.id, role);
     };
 
     const disconnect = (role: PrinterRole = 'cashier') => {
