@@ -214,3 +214,89 @@ test('memperbarui bill yang sudah dibatalkan ditolak dengan kode khusus', functi
     expect(Transaction::query()->where('store_id', $store->id)->count())->toBe(1)
         ->and((float) $hold->fresh()->subtotal)->toBe(20000.0);
 });
+
+test('kode diskon dipakai saat membayar open bill', function () {
+    [$store, $cashier] = openBillStore();
+    $kopi = openBillProduct($store, 'Es Kopi', 20000);
+    $discount = \App\Models\Discount::query()->create([
+        'store_id' => $store->id,
+        'name' => 'Hemat 10%',
+        'code' => 'HEMAT10',
+        'type' => 'percentage',
+        'value' => 10,
+        'is_active' => true,
+        'used_count' => 0,
+    ]);
+
+    $this->actingAs($cashier)->postJson('/pos/order-hold', [
+        'items' => [['product_id' => $kopi->id, 'quantity' => 2]],
+        'table_reference' => '3',
+    ])->assertOk();
+    $hold = Transaction::query()->where('store_id', $store->id)->firstOrFail();
+
+    // Total 40.000 − 10% = 36.000: bayar pas harus diterima.
+    $this->actingAs($cashier)->postJson("/pos/order-holds/{$hold->id}/pay", [
+        'payment_method' => 'cash',
+        'amount_paid' => 36000,
+        'discount_code' => 'hemat10',
+    ])->assertOk()->assertJsonPath('success', true);
+
+    $hold->refresh();
+    expect((float) $hold->total_amount)->toBe(36000.0)
+        ->and((float) $hold->discount_amount)->toBe(4000.0)
+        ->and($hold->discount_id)->toBe($discount->id)
+        ->and((int) $discount->fresh()->used_count)->toBe(1);
+});
+
+test('kode diskon tidak berlaku ditolak dan bill tetap belum dibayar', function () {
+    [$store, $cashier] = openBillStore();
+    $kopi = openBillProduct($store, 'Es Kopi', 20000);
+
+    $this->actingAs($cashier)->postJson('/pos/order-hold', [
+        'items' => [['product_id' => $kopi->id, 'quantity' => 1]],
+        'table_reference' => '3',
+    ])->assertOk();
+    $hold = Transaction::query()->where('store_id', $store->id)->firstOrFail();
+
+    $this->actingAs($cashier)->postJson("/pos/order-holds/{$hold->id}/pay", [
+        'payment_method' => 'cash',
+        'amount_paid' => 20000,
+        'discount_code' => 'TIDAKADA',
+    ])->assertStatus(500)->assertJsonPath('message', 'Kode diskon tidak valid atau sudah tidak berlaku.');
+
+    expect($hold->fresh()->payment_status)->toBe('unpaid')
+        ->and((float) $kopi->fresh()->stock_quantity)->toBe(20.0);
+});
+
+test('promo beli 1 gratis 1 di open bill mencatat unit gratis', function () {
+    [$store, $cashier] = openBillStore();
+    $kopi = openBillProduct($store, 'Es Kopi', 20000);
+    \App\Models\Discount::query()->create([
+        'store_id' => $store->id,
+        'name' => 'B1G1',
+        'code' => 'B1G1',
+        'type' => 'buy_x_get_y',
+        'value' => 0,
+        'buy_x' => 1,
+        'get_y' => 1,
+        'is_active' => true,
+        'used_count' => 0,
+    ]);
+
+    $this->actingAs($cashier)->postJson('/pos/order-hold', [
+        'items' => [['product_id' => $kopi->id, 'quantity' => 2]],
+        'table_reference' => '3',
+    ])->assertOk();
+    $hold = Transaction::query()->where('store_id', $store->id)->firstOrFail();
+
+    $this->actingAs($cashier)->postJson("/pos/order-holds/{$hold->id}/pay", [
+        'payment_method' => 'cash',
+        'amount_paid' => 20000,
+        'discount_code' => 'B1G1',
+    ])->assertOk();
+
+    $item = $hold->items()->firstOrFail();
+    expect((float) $hold->fresh()->total_amount)->toBe(20000.0)
+        ->and((float) $item->free_quantity)->toBe(1.0)
+        ->and((float) $item->discount_amount)->toBe(20000.0);
+});

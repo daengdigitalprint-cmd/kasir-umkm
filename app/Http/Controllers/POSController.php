@@ -929,39 +929,11 @@ class POSController extends Controller
                 }
             }
 
-            $discountModel = null;
-            $discountAmount = 0.0;
-            $buyXGetYAllocation = ['allocations' => []];
-
-            if ($request->filled('discount_code')) {
-                $rawCode = trim($request->input('discount_code'));
-                $discountModel = Discount::query()
-                    ->where('store_id', $store->id)
-                    ->whereRaw('LOWER(code) = ?', [mb_strtolower($rawCode)])
-                    ->valid()
-                    ->first();
-
-                if (! $discountModel || ! $discountModel->code) {
-                    throw new \Exception('Kode diskon tidak valid atau sudah tidak berlaku.');
-                }
-
-                $eligible = $this->eligibleSubtotalForDiscount($discountModel, $cartLines);
-
-                if ($discountModel->minimum_amount && $eligible < (float) $discountModel->minimum_amount) {
-                    throw new \Exception('Subtotal belum memenuhi minimum untuk diskon ini.');
-                }
-
-                if ($discountModel->type === 'buy_x_get_y') {
-                    $buyXGetYAllocation = $this->computeBuyXGetYAllocation($discountModel, $cartLines);
-                    $discountAmount = $buyXGetYAllocation['discount_amount'];
-                } elseif ($discountModel->type === 'percentage') {
-                    $discountAmount = round($eligible * ((float) $discountModel->value / 100), 2);
-                } else {
-                    $discountAmount = min(round((float) $discountModel->value, 2), $eligible);
-                }
-
-                $discountAmount = min($discountAmount, $netSubtotal);
-            }
+            [
+                'model' => $discountModel,
+                'amount' => $discountAmount,
+                'allocation' => $buyXGetYAllocation,
+            ] = $this->resolveDiscountCode($store, $request->input('discount_code'), $cartLines, $netSubtotal);
 
             $afterDiscount = max(0, round($netSubtotal - $discountAmount, 2));
 
@@ -1989,9 +1961,25 @@ class POSController extends Controller
                 ->with(['product', 'productVariant'])
                 ->get();
 
-            // Hitung ulang service charge, tip, dan pajak dari data tersimpan.
+            // Hitung ulang diskon, service charge, tip, dan pajak dari data tersimpan.
             $subtotal = (float) $transaction->subtotal;
             $fnb = FnBFeatures::enabled($store);
+
+            // Kode diskon dihitung dengan aturan yang sama seperti transaksi kasir biasa.
+            $discountLines = $items->filter(fn (TransactionItem $i) => $i->product !== null)
+                ->map(fn (TransactionItem $i) => [
+                    'product' => $i->product,
+                    'variant' => $i->productVariant,
+                    'quantity' => ProductQuantity::normalizeStorageAmount($i->product, (string) $i->quantity),
+                    'line_total' => (float) $i->total_price,
+                    'line_discount' => 0.0,
+                    'item' => $i,
+                ])->all();
+            [
+                'model' => $discountModel,
+                'amount' => $discountAmount,
+                'allocation' => $discountAllocation,
+            ] = $this->resolveDiscountCode($store, $request->input('discount_code'), $discountLines, $subtotal);
 
             $svcPct = 0.0;
             if ($fnb) {
@@ -2000,7 +1988,7 @@ class POSController extends Controller
                     ? FnBFeatures::defaultServiceChargePercent($store)
                     : max(0.0, min(100.0, (float) $rawSvc));
             }
-            $afterDiscount = $subtotal;
+            $afterDiscount = max(0.0, round($subtotal - $discountAmount, 2));
             $serviceChargeAmount = $fnb && $svcPct > 0 ? round($afterDiscount * ($svcPct / 100), 2) : 0.0;
 
             $taxRate = ($store->tax_enabled && $store->tax_rate) ? (float) $store->tax_rate : 0.0;
@@ -2056,6 +2044,8 @@ class POSController extends Controller
                 'order_status' => 'completed',
                 'payment_status' => 'paid',
                 'payment_method' => $this->dominantPaymentMethod($paymentLines, $request->payment_method),
+                'discount_id' => $discountModel?->id,
+                'discount_amount' => $discountAmount,
                 'service_charge_percent' => $svcPct > 0 ? round($svcPct, 2) : null,
                 'service_charge_amount' => $serviceChargeAmount,
                 'tax_amount' => $taxAmount,
@@ -2070,6 +2060,17 @@ class POSController extends Controller
 
             $transaction->payments()->delete();
             $this->storePaymentLines($transaction, $paymentLines, $amountPaid, $totalAmount);
+
+            // Promo Beli X Gratis Y: unit gratis & diskon per baris, sama seperti transaksi biasa.
+            foreach ($discountAllocation['allocations'] as $idx => $alloc) {
+                $discountLines[$idx]['item']->update([
+                    'free_quantity' => $alloc['free_quantity'],
+                    'discount_amount' => round((float) $alloc['discount_amount'], 2),
+                ]);
+            }
+            if ($discountModel && $discountAmount > 0) {
+                $discountModel->increment('used_count');
+            }
 
             // Kunci semua baris produk yang akan dipotong, searah dengan processPayment,
             // supaya pembayaran open bill tidak balapan dengan transaksi kasir lain.
@@ -2417,6 +2418,49 @@ class POSController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * Validasi kode diskon kasir lalu hitung nominalnya untuk isi keranjang.
+     * Kode kosong → tanpa diskon. Kode tidak berlaku / minimum belum terpenuhi → Exception.
+     *
+     * @param  array<int, array{product: Product, variant: ?ProductVariant, quantity: string, line_total: float, line_discount?: float}>  $cartLines
+     * @return array{model: ?Discount, amount: float, allocation: array{discount_amount?: float, allocations: array<int, array{free_quantity: string, discount_amount: float}>}}
+     */
+    private function resolveDiscountCode(Store $store, mixed $code, array $cartLines, float $netSubtotal): array
+    {
+        $rawCode = is_string($code) ? trim($code) : '';
+        if ($rawCode === '') {
+            return ['model' => null, 'amount' => 0.0, 'allocation' => ['allocations' => []]];
+        }
+
+        $discount = Discount::query()
+            ->where('store_id', $store->id)
+            ->whereRaw('LOWER(code) = ?', [mb_strtolower($rawCode)])
+            ->valid()
+            ->first();
+
+        if (! $discount || ! $discount->code) {
+            throw new \Exception('Kode diskon tidak valid atau sudah tidak berlaku.');
+        }
+
+        $eligible = $this->eligibleSubtotalForDiscount($discount, $cartLines);
+
+        if ($discount->minimum_amount && $eligible < (float) $discount->minimum_amount) {
+            throw new \Exception('Subtotal belum memenuhi minimum untuk diskon ini.');
+        }
+
+        $allocation = ['allocations' => []];
+        if ($discount->type === 'buy_x_get_y') {
+            $allocation = $this->computeBuyXGetYAllocation($discount, $cartLines);
+            $amount = $allocation['discount_amount'];
+        } elseif ($discount->type === 'percentage') {
+            $amount = round($eligible * ((float) $discount->value / 100), 2);
+        } else {
+            $amount = min(round((float) $discount->value, 2), $eligible);
+        }
+
+        return ['model' => $discount, 'amount' => min($amount, $netSubtotal), 'allocation' => $allocation];
     }
 
     private function eligibleSubtotalForDiscount(Discount $discount, array $cartLines): float
