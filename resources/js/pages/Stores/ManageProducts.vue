@@ -253,13 +253,13 @@ const previewNewTotal = computed(() => preview.value.reduce((n, r) => n + r.new,
         </template>
 
         <!-- Info banner -->
-        <Card class="border-0 shadow-lg mb-6 border-emerald-200 bg-emerald-50">
+        <Card class="border-0 shadow-lg mb-6 border-primary/20 bg-primary/5">
             <CardContent class="p-4 sm:p-6">
                 <div class="flex items-start gap-3">
-                    <Building2 class="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
+                    <Building2 class="h-5 w-5 text-primary mt-0.5 shrink-0" />
                     <div>
-                        <p class="text-sm font-bold text-emerald-900">Salin produk ke outlet lain</p>
-                        <p class="text-xs text-emerald-700 mt-1">
+                        <p class="text-sm font-bold text-slate-900">Salin produk ke outlet lain</p>
+                        <p class="text-xs text-slate-600 mt-1">
                             Pilih sumber, jenis produk, lalu outlet tujuan. Produk yang sudah ada di outlet tujuan dilewati, tidak
                             ditimpa. Stok awal di outlet tujuan 0.
                         </p>
@@ -426,7 +426,7 @@ const previewNewTotal = computed(() => preview.value.reduce((n, r) => n + r.new,
                         <Button
                             :disabled="selectedOutlets.size === 0 || loading || !selectedSourceId"
                             @click="copyToSelected"
-                            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                            class="w-full"
                         >
                             <Send class="h-4 w-4 mr-2" />
                             <template v-if="loading">Menyalin...</template>

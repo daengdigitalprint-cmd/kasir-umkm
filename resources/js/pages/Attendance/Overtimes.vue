@@ -89,11 +89,11 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('id-ID', { day
         <div class="space-y-6 pb-8">
             <AttendanceNav />
 
-            <div class="flex gap-3 rounded-2xl bg-indigo-50 p-4 text-sm text-indigo-900 ring-1 ring-indigo-100">
-                <Sparkles class="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+            <div class="flex gap-3 rounded-2xl bg-primary/5 p-4 text-sm text-primary ring-1 ring-primary/15">
+                <Sparkles class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div>
                     <p class="font-semibold">{{ modeText[policy.mode] }}</p>
-                    <p v-if="policy.mode !== 'request'" class="mt-0.5 text-indigo-700">
+                    <p v-if="policy.mode !== 'request'" class="mt-0.5 text-primary">
                         Dihitung bila pulang minimal {{ policy.min_minutes }} menit setelah shift berakhir<template v-if="policy.rounding_minutes">, dibulatkan ke bawah per {{ policy.rounding_minutes }} menit</template>.
                         Ubah di <a href="/attendance/settings" class="font-semibold underline">Pengaturan SDM</a>.
                     </p>
@@ -164,7 +164,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('id-ID', { day
                                     {{ fmtDate(overtime.work_date) }}
                                     <span
                                         class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                        :class="overtime.source === 'auto' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'"
+                                        :class="overtime.source === 'auto' ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-600'"
                                     >
                                         {{ overtime.source === 'auto' ? 'Otomatis' : 'Diajukan' }}
                                     </span>

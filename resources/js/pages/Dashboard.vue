@@ -889,23 +889,23 @@ const daysUntilExpiry = (dateString: string) => {
                 >
                     <!-- Total Pendapatan -->
                     <div
-                        class="rounded-[18px] bg-gradient-to-br from-emerald-400/80 to-cyan-400/60 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl lg:col-span-1"
+                        class="rounded-[18px] bg-gradient-to-br from-primary/70 to-primary/30 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl lg:col-span-1"
                     >
-                        <Card class="relative h-full overflow-hidden rounded-[16px] border-0 bg-gradient-to-br from-emerald-50 to-white">
+                        <Card class="relative h-full overflow-hidden rounded-[16px] border-0 bg-gradient-to-br from-violet-50 to-white">
                             <div
-                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-emerald-500/[.03] md:h-32 md:w-32"
+                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-primary/[.03] md:h-32 md:w-32"
                             >
-                                <Wallet class="h-12 w-12 text-emerald-500/[.08] md:h-16 md:w-16" />
+                                <Wallet class="h-12 w-12 text-primary/[.08] md:h-16 md:w-16" />
                             </div>
                             <CardContent class="relative px-3 py-1.5 md:px-4 md:py-2">
                                 <div class="relative mb-2 min-w-0">
                                     <p class="label-metadata mb-0.5 text-xs">Omset Bulan Lalu</p>
-                                    <p class="truncate font-display text-lg font-black text-emerald-700 sm:text-xl md:text-2xl">
+                                    <p class="truncate font-display text-lg font-black text-primary sm:text-xl md:text-2xl">
                                         Rp {{ formatCurrency(lastMonthOmset) }}
                                     </p>
                                 </div>
                                 <div class="flex items-center justify-end">
-                                    <div class="flex items-center rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">
+                                    <div class="flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
                                         <TrendingUp class="mr-1 h-3 w-3" />
                                         <span>Bulan lalu</span>
                                     </div>
@@ -916,13 +916,13 @@ const daysUntilExpiry = (dateString: string) => {
 
                     <!-- Today's Sales -->
                     <div
-                        class="rounded-[18px] bg-gradient-to-br from-green-400/70 to-white/10 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl"
+                        class="rounded-[18px] bg-gradient-to-br from-primary/50 to-white/10 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl"
                     >
                         <Card class="relative h-full overflow-hidden rounded-[16px] border-0 bg-white">
                             <div
-                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-green-500/[.03] md:h-32 md:w-32"
+                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-primary/[.03] md:h-32 md:w-32"
                             >
-                                <DollarSign class="h-12 w-12 text-green-500/[.08] md:h-16 md:w-16" />
+                                <DollarSign class="h-12 w-12 text-primary/[.08] md:h-16 md:w-16" />
                             </div>
                             <CardContent class="relative px-3 py-1.5 md:px-4 md:py-2">
                                 <div class="relative mb-2 min-w-0">
@@ -940,7 +940,7 @@ const daysUntilExpiry = (dateString: string) => {
                                         <component :is="salesGrowthPercent >= 0 ? TrendingUp : TrendingDown" class="mr-1 h-3 w-3" />
                                         <span>{{ salesGrowthPercent >= 0 ? '+' : '' }}{{ salesGrowthPercent.toFixed(1) }}%</span>
                                     </div>
-                                    <div v-else class="flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-bold text-green-600">
+                                    <div v-else class="flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
                                         <TrendingUp class="mr-1 h-3 w-3" />
                                         <span>Hari ini</span>
                                     </div>
@@ -951,13 +951,13 @@ const daysUntilExpiry = (dateString: string) => {
 
                     <!-- Today's Transactions -->
                     <div
-                        class="rounded-[18px] bg-gradient-to-br from-cyan-400/70 to-white/10 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl"
+                        class="rounded-[18px] bg-gradient-to-br from-primary/40 to-white/10 p-[2px] shadow-lg transition-all duration-300 hover:shadow-xl"
                     >
                         <Card class="relative h-full overflow-hidden rounded-[16px] border-0 bg-white">
                             <div
-                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-cyan-500/[.03] md:h-32 md:w-32"
+                                class="pointer-events-none absolute -top-4 -right-4 flex h-24 w-24 items-center justify-center rounded-full bg-primary/[.03] md:h-32 md:w-32"
                             >
-                                <ShoppingBag class="h-12 w-12 text-cyan-500/[.08] md:h-16 md:w-16" />
+                                <ShoppingBag class="h-12 w-12 text-primary/[.08] md:h-16 md:w-16" />
                             </div>
                             <CardContent class="relative px-3 py-1.5 md:px-4 md:py-2">
                                 <div class="relative mb-2 min-w-0">
@@ -975,7 +975,7 @@ const daysUntilExpiry = (dateString: string) => {
                                         <component :is="transactionsGrowthPercent >= 0 ? TrendingUp : TrendingDown" class="mr-1 h-3 w-3" />
                                         <span>{{ transactionsGrowthPercent >= 0 ? '+' : '' }}{{ transactionsGrowthPercent.toFixed(1) }}%</span>
                                     </div>
-                                    <div v-else class="flex items-center rounded-full bg-cyan-50 px-2 py-1 text-xs font-bold text-cyan-600">
+                                    <div v-else class="flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
                                         <ShoppingBag class="mr-1 h-3 w-3" />
                                         <span>Hari ini</span>
                                     </div>

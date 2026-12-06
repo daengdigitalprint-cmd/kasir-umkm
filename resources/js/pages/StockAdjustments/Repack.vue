@@ -290,10 +290,10 @@ function submit() {
                                 {{ formatQty(Number(output.stock_quantity)) }} → {{ formatQty(Number(output.stock_quantity) + outputQty) }} {{ output.unit }}
                             </p>
                         </div>
-                        <div v-if="canViewCost" class="rounded-xl bg-cyan-50 p-3">
-                            <p class="text-xs text-cyan-800">HPP hasil</p>
-                            <p class="font-bold tabular-nums text-cyan-900">{{ formatRupiah(outputUnitCost, outputUnitCost < 100 ? 2 : 0) }} / {{ output.unit ?? 'satuan' }}</p>
-                            <p class="text-[11px] text-cyan-700">nilai berpindah {{ formatRupiah(transferValue) }}</p>
+                        <div v-if="canViewCost" class="rounded-xl bg-primary/5 p-3">
+                            <p class="text-xs text-primary/80">HPP hasil</p>
+                            <p class="font-bold tabular-nums text-primary">{{ formatRupiah(outputUnitCost, outputUnitCost < 100 ? 2 : 0) }} / {{ output.unit ?? 'satuan' }}</p>
+                            <p class="text-[11px] text-primary/70">nilai berpindah {{ formatRupiah(transferValue) }}</p>
                         </div>
                     </div>
                     <p v-else-if="problem" class="text-sm font-semibold text-amber-700">{{ problem }}</p>

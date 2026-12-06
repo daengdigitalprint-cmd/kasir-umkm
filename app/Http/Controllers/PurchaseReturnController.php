@@ -13,7 +13,6 @@ use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Support\BatchTracking;
-use App\Support\InventoryType;
 use App\Support\ProductQuantity;
 use App\Support\StorePlanLimits;
 use Illuminate\Http\Request;
@@ -157,7 +156,6 @@ class PurchaseReturnController extends Controller
             ->where('is_active', true)
             ->where('track_stock', true)
             ->where('is_bundle', false)
-            ->whereIn('inventory_type', [InventoryType::RAW_MATERIAL, InventoryType::PACKAGING])
             ->with(['variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('id')]);
 
         if ($batchMode) {

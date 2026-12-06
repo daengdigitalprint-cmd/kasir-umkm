@@ -192,6 +192,11 @@ async function quickAddSupplier() {
     }
 }
 
+const formatQty = (v: string | number) => {
+    const n = Math.round(Number(v ?? 0) * 10000) / 10000;
+    return Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+};
+
 function batchLabel(b: BatchOpt): string {
     const ed = b.expiry_date || '—';
     const code = b.batch_code?.trim() ? ` · ${b.batch_code}` : '';
@@ -422,7 +427,7 @@ function submit() {
                                     >
                                         <option value="">— Pilih —</option>
                                         <option v-for="p in products" :key="p.id" :value="p.id">
-                                            {{ p.name }} (stok {{ p.stock_quantity }})
+                                            {{ p.name }} (stok {{ formatQty(p.stock_quantity) }})
                                         </option>
                                     </select>
                                 </div>
@@ -435,7 +440,7 @@ function submit() {
                                     >
                                         <option value="">— Pilih —</option>
                                         <option v-for="v in variantsForProduct(row.product_id)" :key="v.id" :value="v.id">
-                                            {{ v.name }} ({{ v.stock_quantity }})
+                                            {{ v.name }} ({{ formatQty(v.stock_quantity) }})
                                         </option>
                                     </select>
                                 </div>
@@ -483,11 +488,11 @@ function submit() {
                                 class="text-xs text-amber-950 font-medium bg-amber-100/90 rounded-lg px-2 py-1.5"
                             >
                                 Batas retur dari pembelian:
-                                <span class="tabular-nums">{{ lineGroupForRow(row)!.qty_max_returnable }}</span>
+                                <span class="tabular-nums">{{ formatQty(lineGroupForRow(row)!.qty_max_returnable) }}</span>
                                 · dibeli
-                                <span class="tabular-nums">{{ lineGroupForRow(row)!.qty_purchased }}</span>
+                                <span class="tabular-nums">{{ formatQty(lineGroupForRow(row)!.qty_purchased) }}</span>
                                 · sudah retur
-                                <span class="tabular-nums">{{ lineGroupForRow(row)!.qty_already_returned }}</span>
+                                <span class="tabular-nums">{{ formatQty(lineGroupForRow(row)!.qty_already_returned) }}</span>
                             </p>
                         </div>
                     </CardContent>

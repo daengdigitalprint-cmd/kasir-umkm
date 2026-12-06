@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
                                         <span class="block truncate text-sm font-semibold text-slate-900">
                                             {{ tab === 'incoming' ? 'Dari' : 'Ke' }} {{ tab === 'incoming' ? r.from_store?.name : r.to_store?.name }}
                                         </span>
-                                        <span class="block truncate font-mono text-xs text-teal-700">{{ r.request_number }}</span>
+                                        <span class="block truncate font-mono text-xs text-primary">{{ r.request_number }}</span>
                                     </span>
                                     <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" :class="statusClass[r.status] ?? 'bg-slate-100'">
                                         {{ r.status_label }}
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
                                     :class="r.status === 'requested' && tab === 'incoming' ? 'bg-amber-50/40' : ''"
                                 >
                                     <td class="p-3 font-mono font-semibold">
-                                        <Link :href="`/stock-requests/${r.id}`" class="text-teal-700 hover:underline">{{ r.request_number }}</Link>
+                                        <Link :href="`/stock-requests/${r.id}`" class="text-primary hover:underline">{{ r.request_number }}</Link>
                                     </td>
                                     <td class="p-3">{{ tab === 'incoming' ? r.from_store?.name : r.to_store?.name }}</td>
                                     <td class="p-3">
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
                             :key="i"
                             :href="link.url ?? ''"
                             class="rounded-lg px-3 py-1.5 text-xs"
-                            :class="[link.active ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
+                            :class="[link.active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
                             preserve-scroll
                         >
                             <span v-html="link.label" />

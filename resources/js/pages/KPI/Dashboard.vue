@@ -32,7 +32,22 @@ interface KpiData {
     new_customers: number;
     growth_rate: number | null;
     daily_trend: DailyTrend[];
-}interface Comparison {
+}
+
+interface TopProduct {
+    id: number;
+    name: string;
+    quantity: number;
+    revenue: number;
+}
+
+interface OperationalAlerts {
+    low_stock_count: number;
+    near_expiry_count: number;
+    slow_moving_count: number;
+}
+
+interface Comparison {
     target_revenue: number;
     target_transactions: number;
     growth_percentage: number;
@@ -47,6 +62,8 @@ interface Props {
     period: string;
     kpi: KpiData;
     comparison: Comparison;
+    topProducts: TopProduct[];
+    alerts: OperationalAlerts;
 }
 
 const props = defineProps<Props>();
@@ -349,8 +366,8 @@ const saveSettings = () => {
                         <div class="flex justify-between items-start">
                             <div>
                                 <div class="flex items-center gap-3 mb-3">
-                                    <div class="p-2 bg-cyan-50 rounded-xl">
-                                        <UserPlus class="h-5 w-5 text-cyan-600" />
+                                    <div class="p-2 bg-violet-50 rounded-xl">
+                                        <UserPlus class="h-5 w-5 text-violet-600" />
                                     </div>
                                     <span class="text-sm text-slate-600">Pelanggan Baru</span>
                                 </div>
@@ -376,10 +393,10 @@ const saveSettings = () => {
                                 <div
                                     v-for="day in kpi.daily_trend"
                                     :key="day.date"
-                                    class="flex-1 group relative"
+                                    class="group relative flex h-full flex-1 items-end"
                                 >
                                     <div
-                                        class="w-full bg-blue-400 hover:bg-blue-500 rounded-t transition-all duration-200 min-h-[1px]"
+                                        class="w-full bg-primary/70 hover:bg-primary rounded-t transition-all duration-200 min-h-[1px]"
                                         :style="{ height: day.revenue > 0 ? Math.max((day.revenue / maxDailyRevenue) * 100, 2) + '%' : '0%' }"
                                     ></div>
                                     <!-- Tooltip -->

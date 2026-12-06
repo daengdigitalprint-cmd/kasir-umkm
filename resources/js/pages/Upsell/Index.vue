@@ -121,7 +121,7 @@ const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
                         </span>
                         <input
                             type="checkbox"
-                            class="mt-1 h-5 w-5 rounded"
+                            class="mt-1 h-5 w-5 rounded accent-primary"
                             :checked="enabled"
                             :disabled="savingSettings"
                             @change="saveSettings(($event.target as HTMLInputElement).checked, autoEnabled)"
@@ -136,7 +136,7 @@ const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
                         </span>
                         <input
                             type="checkbox"
-                            class="mt-1 h-5 w-5 rounded"
+                            class="mt-1 h-5 w-5 rounded accent-primary"
                             :checked="autoEnabled"
                             :disabled="savingSettings"
                             @change="saveSettings(enabled, ($event.target as HTMLInputElement).checked)"
@@ -168,7 +168,7 @@ const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
                                 :key="p.id"
                                 type="button"
                                 class="rounded-full border px-3 py-1 text-xs font-semibold"
-                                :class="form.suggested_product_ids.includes(p.id) ? 'border-teal-600 bg-teal-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-teal-400'"
+                                :class="form.suggested_product_ids.includes(p.id) ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-primary/50'"
                                 @click="toggleSuggestion(p.id)"
                             >
                                 {{ p.name }}
@@ -200,7 +200,7 @@ const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
                                 v-for="r in g.rules"
                                 :key="r.id"
                                 class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
-                                :class="r.is_active ? 'border-teal-200 bg-teal-50 text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-400 line-through'"
+                                :class="r.is_active ? 'border-primary/30 bg-primary/10 text-primary' : 'border-slate-200 bg-slate-50 text-slate-400 line-through'"
                             >
                                 <button type="button" :title="r.is_active ? 'Nonaktifkan' : 'Aktifkan'" @click="toggleRule(r)">{{ r.suggested_name }}</button>
                                 <button type="button" class="text-red-500 hover:text-red-700" :aria-label="`Hapus ${r.suggested_name}`" @click="removeRule(r)">

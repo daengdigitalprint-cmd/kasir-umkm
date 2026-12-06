@@ -111,7 +111,7 @@ const formatDateTime = (iso: string | null) => {
                                         <Link
                                             v-if="r.purchase_id && r.purchase_number"
                                             :href="`/purchases/${r.purchase_id}`"
-                                            class="text-teal-700 hover:underline"
+                                            class="text-primary hover:underline"
                                         >
                                             {{ r.purchase_number }}
                                         </Link>

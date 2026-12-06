@@ -449,20 +449,20 @@ const labelClass = 'text-sm font-semibold text-slate-700 flex items-center gap-2
                             </div>
 
                             <!-- Opsi salin produk dari Gudang Pusat -->
-                            <div v-if="selectedCentralWarehouse" class="space-y-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                            <div v-if="selectedCentralWarehouse" class="space-y-3 p-4 rounded-xl bg-violet-50 border border-violet-200">
                                 <label class="flex items-start gap-3 cursor-pointer">
                                     <input
                                         v-model="form.copy_products"
                                         type="checkbox"
-                                        class="mt-0.5 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                                        class="mt-0.5 rounded border-violet-300 accent-primary text-primary focus:ring-primary"
                                     />
                                     <div>
-                                        <span class="text-sm font-semibold text-emerald-900">Salin produk dari Gudang Pusat</span>
-                                        <p class="text-xs text-emerald-700 mt-1">
+                                        <span class="text-sm font-semibold text-violet-900">Salin produk dari Gudang Pusat</span>
+                                        <p class="text-xs text-violet-700 mt-1">
                                             Salin <strong>{{ selectedCentralWarehouse.product_count }} produk</strong> bahan baku & kemasan dari
                                             <strong>{{ selectedCentralWarehouse.name }}</strong> ke outlet ini (stok awal = 0).
                                         </p>
-                                        <p class="text-xs text-emerald-600 mt-1">
+                                        <p class="text-xs text-violet-600 mt-1">
                                             Diperlukan agar stok bisa ditransfer dari Gudang Pusat ke outlet ini.
                                         </p>
                                     </div>

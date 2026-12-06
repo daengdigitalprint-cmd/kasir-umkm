@@ -35,6 +35,11 @@ const props = defineProps<{
     store: { id: number; name: string; currency: string };
 }>();
 
+const formatQty = (v: string | number) => {
+    const n = Math.round(Number(v ?? 0) * 10000) / 10000;
+    return Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+};
+
 const formatDateTime = (iso: string | null) => {
     if (!iso) return '—';
     return new Date(iso).toLocaleString('id-ID', {
@@ -146,7 +151,7 @@ function printPage() {
                                 </td>
                                 <td class="p-3 text-slate-600">{{ line.variant_name || '—' }}</td>
                                 <td class="p-3 tabular-nums">
-                                    {{ line.quantity }}
+                                    {{ formatQty(line.quantity) }}
                                     <span v-if="line.unit" class="text-slate-500 text-xs">{{ line.unit }}</span>
                                 </td>
                                 <td class="p-3 text-slate-600">

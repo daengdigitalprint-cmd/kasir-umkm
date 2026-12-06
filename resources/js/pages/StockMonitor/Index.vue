@@ -173,7 +173,7 @@ const cellClass = (cell: Cell | null) =>
                             :key="i"
                             :href="link.url ?? ''"
                             class="rounded-lg px-3 py-1.5 text-xs"
-                            :class="[link.active ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
+                            :class="[link.active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
                             preserve-scroll
                             preserve-state
                         >

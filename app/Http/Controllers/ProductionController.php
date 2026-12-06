@@ -235,10 +235,10 @@ class ProductionController extends Controller
             'totalLinesCost' => $totalLinesCost,
             'canComplete' => $productionBatch->isDraft()
                 && $request->user()->isMemberOfStore($productionBatch->store_id)
-                && ($request->user()->isAdmin() || $request->user()->isManager() || $request->user()->isCashier()),
+                && ($request->user()->isOwner() || $request->user()->isAdmin() || $request->user()->isManager() || $request->user()->isCashier()),
             'canCancel' => $productionBatch->isDraft()
                 && $request->user()->isMemberOfStore($productionBatch->store_id)
-                && ($request->user()->isAdmin() || $request->user()->isManager() || $request->user()->isCashier()),
+                && ($request->user()->isOwner() || $request->user()->isAdmin() || $request->user()->isManager() || $request->user()->isCashier()),
         ]);
     }
 
@@ -253,8 +253,8 @@ class ProductionController extends Controller
             abort(403);
         }
 
-        if (! $user->isAdmin() && ! $user->isManager() && ! $user->isCashier()) {
-            abort(403, 'Hanya admin, manager, atau kasir yang dapat menyelesaikan produksi.');
+        if (! $user->isOwner() && ! $user->isAdmin() && ! $user->isManager() && ! $user->isCashier()) {
+            abort(403, 'Hanya owner, admin, manager, atau kasir yang dapat menyelesaikan produksi.');
         }
 
         try {
@@ -381,8 +381,8 @@ class ProductionController extends Controller
             abort(403);
         }
 
-        if (! $user->isAdmin() && ! $user->isManager() && ! $user->isCashier()) {
-            abort(403, 'Hanya admin, manager, atau kasir yang dapat membatalkan produksi.');
+        if (! $user->isOwner() && ! $user->isAdmin() && ! $user->isManager() && ! $user->isCashier()) {
+            abort(403, 'Hanya owner, admin, manager, atau kasir yang dapat membatalkan produksi.');
         }
 
         $validated = $request->validate([

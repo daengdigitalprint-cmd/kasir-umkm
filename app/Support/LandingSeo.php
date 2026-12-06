@@ -485,6 +485,23 @@ final class LandingSeo
     public const TUTORIAL_DESCRIPTION = 'Kumpulan video tutorial Kasir UMKM by MaccaPOS per modul: pengaturan toko, jualan di kasir, pelanggan, stok & pembelian, multi outlet, dan laporan.';
 
     /**
+     * Google menolak uploadDate yang hanya tanggal: wajib ISO 8601 lengkap
+     * dengan jam dan zona waktu. Tanggal tanpa jam dianggap 00:00 WIB.
+     */
+    private static function isoDatetimeWib(?string $value): ?string
+    {
+        if (! $value) {
+            return null;
+        }
+
+        try {
+            return (new \DateTimeImmutable($value, new \DateTimeZone('Asia/Jakarta')))->format(DATE_ATOM);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Meta halaman /tutorial + JSON-LD daftar video (ItemList berisi VideoObject).
      *
      * @return array<string, mixed>
@@ -509,7 +526,7 @@ final class LandingSeo
                         'name' => $video['judul'].' | Tutorial Kasir UMKM',
                         'description' => $video['ringkas'],
                         'thumbnailUrl' => 'https://i.ytimg.com/vi/'.$video['yt'].'/hqdefault.jpg',
-                        'uploadDate' => $video['diupload'] ?: null,
+                        'uploadDate' => self::isoDatetimeWib($video['diupload'] ?? null),
                         'embedUrl' => 'https://www.youtube-nocookie.com/embed/'.$video['yt'],
                         'contentUrl' => 'https://www.youtube.com/watch?v='.$video['yt'],
                         'inLanguage' => 'id-ID',

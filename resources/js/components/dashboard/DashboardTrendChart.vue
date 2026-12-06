@@ -64,8 +64,8 @@ const chartData = computed(() => ({
             data: revenues.value,
             backgroundColor: (ctx: { chart: { ctx: CanvasRenderingContext2D } }) => {
                 const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, 200);
-                gradient.addColorStop(0, 'rgba(16, 185, 129, 0.5)');
-                gradient.addColorStop(1, 'rgba(16, 185, 129, 0.05)');
+                gradient.addColorStop(0, 'rgba(121, 67, 229, 0.55)');
+                gradient.addColorStop(1, 'rgba(121, 67, 229, 0.08)');
                 return gradient;
             },
             borderRadius: 6,

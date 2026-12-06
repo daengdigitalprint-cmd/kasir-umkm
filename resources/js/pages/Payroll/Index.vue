@@ -159,7 +159,7 @@ const FLOW = [
                     <!-- Alur singkat agar orang baru tahu urutannya -->
                     <ol class="grid gap-2 sm:grid-cols-4">
                         <li v-for="(step, i) in FLOW" :key="step.title" class="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5">
-                            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-indigo-600 ring-1 ring-slate-200">
+                            <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-primary ring-1 ring-slate-200">
                                 <component :is="step.icon" class="h-4 w-4" />
                             </span>
                             <span class="text-xs leading-snug text-slate-500">
@@ -182,7 +182,7 @@ const FLOW = [
                         <tbody>
                             <tr v-for="period in periods" :key="period.id" class="border-b border-slate-100 last:border-0">
                                 <td class="py-3 pr-3">
-                                    <Link :href="`/payroll/${period.id}`" class="font-semibold text-slate-800 hover:text-indigo-600">
+                                    <Link :href="`/payroll/${period.id}`" class="font-semibold text-slate-800 hover:text-primary">
                                         {{ period.name }}
                                     </Link>
                                     <p class="text-xs text-slate-400">{{ formatRange(period.period_start, period.period_end) }}</p>
@@ -202,7 +202,7 @@ const FLOW = [
                                                 </Button>
                                                 <Link
                                                     :href="`/payroll/${period.id}`"
-                                                    class="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-700"
+                                                    class="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary/90"
                                                 >
                                                     Periksa & setujui <ArrowRight class="h-4 w-4" />
                                                 </Link>
@@ -221,7 +221,7 @@ const FLOW = [
                                         <Link
                                             v-else-if="period.status === 'approved'"
                                             :href="`/payroll/${period.id}`"
-                                            class="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-700"
+                                            class="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary/90"
                                         >
                                             <Wallet class="h-4 w-4" /> Bayar gaji
                                         </Link>

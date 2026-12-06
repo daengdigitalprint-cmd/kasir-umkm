@@ -206,7 +206,7 @@ function apply(overrides: Record<string, unknown> = {}) {
                                 <tr v-for="r in rows.data" :key="r.id" class="border-b border-slate-100 last:border-0 hover:bg-slate-50/80">
                                     <td class="p-3 text-slate-600">{{ day(r.approved_at) }}</td>
                                     <td class="p-3 font-mono font-semibold">
-                                        <Link :href="`/stock-requests/${r.id}`" class="text-teal-700 hover:underline">{{ r.request_number }}</Link>
+                                        <Link :href="`/stock-requests/${r.id}`" class="text-primary hover:underline">{{ r.request_number }}</Link>
                                     </td>
                                     <td class="p-3">{{ r.store }}</td>
                                     <td class="p-3 text-slate-600">{{ r.status_label }} · {{ r.lines_count }} barang</td>
@@ -231,7 +231,7 @@ function apply(overrides: Record<string, unknown> = {}) {
                             :key="i"
                             :href="link.url ?? ''"
                             class="rounded-lg px-3 py-1.5 text-xs"
-                            :class="[link.active ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
+                            :class="[link.active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700', !link.url ? 'pointer-events-none opacity-40' : '']"
                             preserve-scroll
                         >
                             <span v-html="link.label" />

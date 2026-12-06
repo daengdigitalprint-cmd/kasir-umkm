@@ -251,7 +251,7 @@ const pay = () => {
                                         i < currentStep
                                             ? 'bg-emerald-500 text-white'
                                             : i === currentStep
-                                              ? 'bg-indigo-600 text-white ring-4 ring-indigo-100'
+                                              ? 'bg-primary text-white ring-4 ring-primary/15'
                                               : 'bg-slate-100 text-slate-400'
                                     "
                                 >
@@ -263,7 +263,7 @@ const pay = () => {
                             </li>
                         </ol>
                         <p v-if="nextHint" class="mt-2 text-sm text-slate-600">
-                            <b class="text-indigo-700">Langkah berikutnya:</b> {{ nextHint }}
+                            <b class="text-primary">Langkah berikutnya:</b> {{ nextHint }}
                         </p>
                     </div>
 
@@ -337,7 +337,7 @@ const pay = () => {
                                         <div class="flex items-center justify-end">
                                             <a
                                                 :href="`/payroll/${period.id}/runs/${run.id}/slip`"
-                                                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-indigo-600"
+                                                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-primary"
                                                 title="Unduh slip gaji (PDF)"
                                             >
                                                 <FileDown class="h-4 w-4" />
@@ -514,7 +514,7 @@ const pay = () => {
                         <input v-model="payForm.payment_date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                         <p v-if="payForm.errors.payment_date" class="text-xs text-red-600">{{ payForm.errors.payment_date }}</p>
                     </div>
-                    <p v-if="accounting_enabled" class="rounded-lg bg-indigo-50 p-2 text-xs text-indigo-800">
+                    <p v-if="accounting_enabled" class="rounded-lg bg-primary/5 p-2 text-xs text-primary">
                         Jurnal otomatis: beban gaji & BPJS perusahaan; utang PPh 21 & BPJS; kas/bank sebesar gaji bersih.
                     </p>
                     <div class="flex gap-2">

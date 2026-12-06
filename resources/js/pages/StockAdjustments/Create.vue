@@ -300,13 +300,13 @@ function submit() {
                         </button>
                         <Link
                             href="/stock-repacks/create"
-                            class="flex items-center justify-between rounded-xl border border-dashed border-cyan-300 bg-cyan-50 p-3 text-left transition hover:border-cyan-500"
+                            class="flex items-center justify-between rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 text-left transition hover:border-primary"
                         >
                             <span>
-                                <span class="flex items-center gap-1.5 text-sm font-bold text-cyan-900"><Boxes class="h-4 w-4" /> Pecah kemasan</span>
-                                <span class="block text-xs text-cyan-700">mis. 1 kg → 72 bungkus</span>
+                                <span class="flex items-center gap-1.5 text-sm font-bold text-primary"><Boxes class="h-4 w-4" /> Pecah kemasan</span>
+                                <span class="block text-xs text-primary/80">mis. 1 kg → 72 bungkus</span>
                             </span>
-                            <ArrowRight class="h-4 w-4 text-cyan-700" />
+                            <ArrowRight class="h-4 w-4 text-primary" />
                         </Link>
                     </div>
                 </CardContent>
