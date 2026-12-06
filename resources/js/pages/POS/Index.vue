@@ -861,6 +861,9 @@ interface SaveOrderForm {
         unit_price: number;
         modifiers: any[];
         notes?: string | null;
+        /** Hanya untuk ringkasan di dialog (server memakai nama dari katalog). */
+        product_name?: string;
+        variant_label?: string | null;
     }>;
     order_type: 'dine_in' | 'takeaway' | 'delivery' | '';
     table_reference: string;
@@ -3092,10 +3095,16 @@ async function saveOrderHold() {
                 table_reference: saveOrderForm.value.table_reference,
                 customer_name: saveOrderForm.value.customer_name || null,
                 notes: saveOrderForm.value.notes || null,
+                hold_id: saveOrderUpdating.value ? activePreOrderId.value : null,
             }),
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
+            if (data.code === 'order_cancelled') {
+                // Bill sudah dibatalkan di perangkat lain: lepaskan keranjang supaya bisa disimpan sebagai bill baru.
+                detachActiveOrder();
+                void fetchOpenBills();
+            }
             throw new Error(data.message ?? 'Gagal menyimpan pesanan');
         }
         const savedTxNumber: string = data.transaction?.transaction_number ?? '';
@@ -3103,7 +3112,7 @@ async function saveOrderHold() {
         saveOrderDrawerOpen.value = false;
         resetCartState();
         void fetchOpenBills();
-        toastSuccess(`Pesanan ${savedTxNumber} tersimpan`, 3000);
+        toastSuccess(data.updated ? `Pesanan ${savedTxNumber} diperbarui` : `Pesanan ${savedTxNumber} tersimpan`, 3000);
 
         // Cetak KOT setelah simpan (berdasarkan pilihan pengguna di drawer).
         if (saveOrderForm.value.print_kot) {
@@ -3185,19 +3194,29 @@ async function printKotForTransaction(opts: {
     });
 }
 
-function openSaveOrderDrawer() {
-    if (!cart.value.length) {
-        toastWarning('Keranjang kosong');
-        return;
-    }
-    saveOrderForm.value.items = cart.value.map((it) => ({
+/** Isi keranjang dalam bentuk baris open bill (harga final tetap dihitung server). */
+function cartToHoldItems() {
+    return cart.value.map((it) => ({
         product_id: it.product.id,
         product_variant_id: it.variant?.id ?? null,
         quantity: it.quantity,
         unit_price: it.subtotal / Math.max(it.quantity, 0.0001),
         modifiers: (it.selectedModifiers ?? []).map((m) => ({ key: m.key })),
         notes: it.note || null,
+        product_name: it.product.name,
+        variant_label: it.variant?.name ?? null,
     }));
+}
+
+/** Keranjang dimuat dari open bill → Simpan Order memperbarui bill itu, bukan membuat bill baru. */
+const saveOrderUpdating = computed(() => activeFromOpenBill.value && activePreOrderId.value !== null);
+
+function openSaveOrderDrawer() {
+    if (!cart.value.length) {
+        toastWarning('Keranjang kosong');
+        return;
+    }
+    saveOrderForm.value.items = cartToHoldItems();
     saveOrderForm.value.order_type = orderType.value || 'dine_in';
     saveOrderForm.value.table_reference = tableReference.value;
     saveOrderForm.value.customer_name = customerName.value;
@@ -3386,8 +3405,9 @@ const processPayment = async () => {
     }
 
     // Open bill aktif → bayar via endpoint khusus agar transaksi asli tertutup
-    // (bukan membuat transaksi baru).
-    if (activePreOrderId.value !== null) {
+    // (bukan membuat transaksi baru). Pre-order juga memakai activePreOrderId, tapi
+    // dibayar lewat jalur biasa dengan pre_order_id (lihat paymentData di bawah).
+    if (activePreOrderId.value !== null && activeFromOpenBill.value) {
         await payActiveOpenBill();
         return;
     }
@@ -3677,6 +3697,8 @@ async function payActiveOpenBill() {
             ...buildPaymentFields(),
             discount_code: appliedDiscount.value?.code || null,
             customer_id: stampCustomer.value?.id ?? null,
+            // Isi keranjang terkini: menu yang ditambahkan setelah bill dibuka ikut tertagih.
+            items: cartToHoldItems(),
         };
         if (props.store?.fnb_enabled) {
             payload.service_charge_percent = serviceChargePercent.value;
@@ -6355,9 +6377,10 @@ const sendWhatsAppInvoice = () => {
                                                 class="flex-1 gap-1.5"
                                                 @click="loadOpenBillToCart(bill)"
                                                 :disabled="openBillsLoading"
+                                                title="Muat ke keranjang untuk menambah pesanan atau membayar"
                                             >
                                                 <ArrowRight class="h-3.5 w-3.5" />
-                                                Lanjut Bayar
+                                                Buka bill
                                             </Button>
                                             <Button
                                                 size="sm"
@@ -6449,7 +6472,7 @@ const sendWhatsAppInvoice = () => {
                         >
                             <div class="flex items-center gap-2">
                                 <Printer class="h-5 w-5 text-emerald-600" />
-                                <h3 class="font-bold text-slate-900">Simpan Order</h3>
+                                <h3 class="font-bold text-slate-900">{{ saveOrderUpdating ? 'Perbarui Open Bill' : 'Simpan Order' }}</h3>
                             </div>
                             <Button variant="ghost" size="icon" @click="saveOrderDrawerOpen = false" aria-label="Tutup">
                                 <X class="h-5 w-5" />
@@ -6457,6 +6480,9 @@ const sendWhatsAppInvoice = () => {
                         </div>
 
                         <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                            <p v-if="saveOrderUpdating" class="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+                                Bill <b>{{ activePreOrderNumber }}</b> akan diperbarui dengan isi keranjang ini — tidak membuat bill baru.
+                            </p>
                             <!-- Ringkasan item -->
                             <div class="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
                                 <p class="text-xs font-medium text-slate-600">Ringkasan Pesanan ({{ saveOrderForm.items.length }} item)</p>
@@ -6538,7 +6564,7 @@ const sendWhatsAppInvoice = () => {
                         <div class="space-y-2 rounded-b-xl border-t border-slate-200 bg-slate-50/50 p-4">
                             <Button class="w-full gap-2 rounded-xl" :loading="saveOrderLoading" @click="saveOrderHold">
                                 <Save class="h-4 w-4" />
-                                Simpan Order
+                                {{ saveOrderUpdating ? 'Simpan Perubahan' : 'Simpan Order' }}
                             </Button>
                             <Button variant="secondary" class="w-full" :disabled="saveOrderLoading" @click="saveOrderDrawerOpen = false">
                                 Batal

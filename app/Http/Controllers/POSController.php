@@ -1501,6 +1501,8 @@ class POSController extends Controller
                 'table_reference' => 'nullable|string|max:64',
                 'customer_name' => 'nullable|string|max:255',
                 'notes' => 'nullable|string|max:500',
+                // Diisi bila keranjang dimuat dari open bill: perbarui bill itu, bukan membuat bill baru.
+                'hold_id' => 'nullable|integer',
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -1518,66 +1520,16 @@ class POSController extends Controller
             ], 422);
         }
 
+        $customerType = ($store->settings['wholesale_enabled'] ?? false) && $request->input('customer_type') === 'grosir' ? 'grosir' : 'ecer';
+
+        if ($request->filled('hold_id')) {
+            return $this->updateOrderHold($request, $store, (int) $request->input('hold_id'), $customerType);
+        }
+
         DB::beginTransaction();
 
         try {
-            $cartLines = [];
-            $subtotal = 0.0;
-            $customerType = ($store->settings['wholesale_enabled'] ?? false) && $request->input('customer_type') === 'grosir' ? 'grosir' : 'ecer';
-
-            foreach ($request->items as $item) {
-                $product = Product::query()
-                    ->where('store_id', $store->id)
-                    ->where('id', $item['product_id'])
-                    ->firstOrFail();
-
-                if (! $product->is_active) {
-                    throw new \Exception("Produk {$product->name} tidak aktif");
-                }
-
-                try {
-                    $qty = ProductQuantity::normalizeLineQuantity($product, $item['quantity']);
-                } catch (\InvalidArgumentException $e) {
-                    throw new \Exception($e->getMessage());
-                }
-
-                $variant = null;
-
-                if (! empty($item['product_variant_id'])) {
-                    $variant = ProductVariant::query()
-                        ->where('id', (int) $item['product_variant_id'])
-                        ->where('product_id', $product->id)
-                        ->where('store_id', $store->id)
-                        ->where('is_active', true)
-                        ->first();
-                    if (! $variant) {
-                        throw new \Exception("Varian tidak valid untuk {$product->name}.");
-                    }
-                }
-
-                $modifiers = $this->normalizeLineModifiers($product, $item['modifiers'] ?? null, $item['notes'] ?? null);
-                $modifierUnitSum = 0.0;
-                foreach ($modifiers as $m) {
-                    $modifierUnitSum += (float) $m['price'];
-                }
-                $baseUnit = $variant
-                    ? $this->resolveLinePrice($variant->wholesale_price ?? $product->wholesale_price, $variant->effectiveUnitPrice(), $customerType)
-                    : $this->resolveLinePrice($product->wholesale_price, (float) $product->price, $customerType);
-                $unitPrice = round($baseUnit + $modifierUnitSum, 2);
-                $lineTotal = round($unitPrice * (float) $qty, 2);
-                $subtotal += $lineTotal;
-
-                $cartLines[] = [
-                    'product' => $product,
-                    'variant' => $variant,
-                    'quantity' => $qty,
-                    'line_total' => $lineTotal,
-                    'unit_price' => $unitPrice,
-                    'modifiers' => $modifiers,
-                ];
-            }
-
-            $subtotal = round($subtotal, 2);
+            ['lines' => $cartLines, 'subtotal' => $subtotal] = $this->buildOrderHoldLines($store, $request->items, $customerType);
 
             $orderType = $request->input('order_type');
             if (! is_string($orderType) || ! in_array($orderType, ['dine_in', 'takeaway', 'delivery'], true)) {
@@ -1628,25 +1580,7 @@ class POSController extends Controller
                 'completed_at' => null,
             ]);
 
-            foreach ($cartLines as $line) {
-                TransactionItem::create([
-                    'transaction_id' => $transaction->id,
-                    'product_id' => $line['product']->id,
-                    'product_variant_id' => $line['variant']?->id,
-                    'product_name' => $line['variant']
-                        ? "{$line['product']->name} — {$line['variant']->name}"
-                        : $line['product']->name,
-                    'product_sku' => $line['variant']?->sku ?? $line['product']->sku,
-                    'variant_label' => $line['variant']?->name,
-                    'quantity' => $line['quantity'],
-                    'free_quantity' => '0.0000',
-                    'unit_price' => $line['unit_price'],
-                    'total_price' => $line['line_total'],
-                    'discount_amount' => 0,
-                    'product_snapshot' => $line['product']->toArray(),
-                    'modifiers' => $line['modifiers'] !== [] ? $line['modifiers'] : null,
-                ]);
-            }
+            $this->writeOrderHoldItems($transaction, $cartLines);
 
             DB::commit();
 
@@ -1678,6 +1612,211 @@ class POSController extends Controller
                 'success' => true,
                 'message' => 'Pesanan tersimpan sebagai belum bayar',
                 'transaction' => $this->receiptTransactionPayload($transaction, $store),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Hitung baris open bill dari isi keranjang (harga dari katalog, bukan dari klien).
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array{lines: list<array<string, mixed>>, subtotal: float}
+     */
+    private function buildOrderHoldLines(Store $store, array $items, string $customerType): array
+    {
+        $cartLines = [];
+        $subtotal = 0.0;
+
+        foreach ($items as $item) {
+            $product = Product::query()
+                ->where('store_id', $store->id)
+                ->where('id', $item['product_id'])
+                ->firstOrFail();
+
+            if (! $product->is_active) {
+                throw new \Exception("Produk {$product->name} tidak aktif");
+            }
+
+            try {
+                $qty = ProductQuantity::normalizeLineQuantity($product, $item['quantity']);
+            } catch (\InvalidArgumentException $e) {
+                throw new \Exception($e->getMessage());
+            }
+
+            $variant = null;
+
+            if (! empty($item['product_variant_id'])) {
+                $variant = ProductVariant::query()
+                    ->where('id', (int) $item['product_variant_id'])
+                    ->where('product_id', $product->id)
+                    ->where('store_id', $store->id)
+                    ->where('is_active', true)
+                    ->first();
+                if (! $variant) {
+                    throw new \Exception("Varian tidak valid untuk {$product->name}.");
+                }
+            }
+
+            $modifiers = $this->normalizeLineModifiers($product, $item['modifiers'] ?? null, $item['notes'] ?? null);
+            $modifierUnitSum = 0.0;
+            foreach ($modifiers as $m) {
+                $modifierUnitSum += (float) $m['price'];
+            }
+            $baseUnit = $variant
+                ? $this->resolveLinePrice($variant->wholesale_price ?? $product->wholesale_price, $variant->effectiveUnitPrice(), $customerType)
+                : $this->resolveLinePrice($product->wholesale_price, (float) $product->price, $customerType);
+            $unitPrice = round($baseUnit + $modifierUnitSum, 2);
+            $lineTotal = round($unitPrice * (float) $qty, 2);
+            $subtotal += $lineTotal;
+
+            $cartLines[] = [
+                'product' => $product,
+                'variant' => $variant,
+                'quantity' => $qty,
+                'line_total' => $lineTotal,
+                'unit_price' => $unitPrice,
+                'modifiers' => $modifiers,
+            ];
+        }
+
+        return ['lines' => $cartLines, 'subtotal' => round($subtotal, 2)];
+    }
+
+    /** @param  list<array<string, mixed>>  $lines */
+    private function writeOrderHoldItems(Transaction $transaction, array $lines): void
+    {
+        foreach ($lines as $line) {
+            TransactionItem::create([
+                'transaction_id' => $transaction->id,
+                'product_id' => $line['product']->id,
+                'product_variant_id' => $line['variant']?->id,
+                'product_name' => $line['variant']
+                    ? "{$line['product']->name} — {$line['variant']->name}"
+                    : $line['product']->name,
+                'product_sku' => $line['variant']?->sku ?? $line['product']->sku,
+                'variant_label' => $line['variant']?->name,
+                'quantity' => $line['quantity'],
+                'free_quantity' => '0.0000',
+                'unit_price' => $line['unit_price'],
+                'total_price' => $line['line_total'],
+                'discount_amount' => 0,
+                'product_snapshot' => $line['product']->toArray(),
+                'modifiers' => $line['modifiers'] !== [] ? $line['modifiers'] : null,
+            ]);
+        }
+    }
+
+    /**
+     * Ganti isi open bill dengan keranjang terbaru (tamu menambah/mengubah pesanan).
+     * Hanya untuk bill yang masih terbuka dan belum dibayar.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function replaceOrderHoldItems(Store $store, Transaction $hold, array $items, string $customerType): void
+    {
+        ['lines' => $lines, 'subtotal' => $subtotal] = $this->buildOrderHoldLines($store, $items, $customerType);
+
+        $hold->items()->delete();
+        $this->writeOrderHoldItems($hold, $lines);
+        $hold->update(['subtotal' => $subtotal, 'total_amount' => $subtotal]);
+        $hold->unsetRelation('items');
+    }
+
+    /** Open bill milik toko yang masih terbuka & belum dibayar, atau respons galat. */
+    private function findOpenHold(Store $store, int $id, bool $lock = false): Transaction|JsonResponse
+    {
+        $query = Transaction::query()->where('store_id', $store->id)->whereKey($id);
+        $hold = $lock ? $query->lockForUpdate()->first() : $query->first();
+
+        if (! $hold) {
+            return response()->json(['success' => false, 'message' => 'Open bill tidak ditemukan'], 404);
+        }
+        if ($hold->order_status !== 'open' || $hold->payment_status !== 'unpaid') {
+            return response()->json([
+                'success' => false,
+                'message' => $hold->order_status === 'cancelled'
+                    ? 'Open bill ini sudah dibatalkan, jadi tidak bisa diubah.'
+                    : 'Open bill ini sudah diproses sebelumnya.',
+                'code' => $hold->order_status === 'cancelled' ? 'order_cancelled' : 'order_not_open',
+            ], 422);
+        }
+
+        return $hold;
+    }
+
+    /** Simpan Order dari keranjang yang dimuat dari open bill: perbarui bill itu. */
+    private function updateOrderHold(Request $request, Store $store, int $holdId, string $customerType): JsonResponse
+    {
+        DB::beginTransaction();
+
+        try {
+            $hold = $this->findOpenHold($store, $holdId, true);
+            if ($hold instanceof JsonResponse) {
+                DB::rollBack();
+
+                return $hold;
+            }
+
+            $before = (float) $hold->subtotal;
+            $this->replaceOrderHoldItems($store, $hold, $request->items, $customerType);
+
+            $changes = [];
+            $orderType = $request->input('order_type');
+            if (is_string($orderType) && in_array($orderType, ['dine_in', 'takeaway', 'delivery'], true)) {
+                $changes['order_type'] = $orderType;
+            }
+            $tableRef = mb_substr(trim((string) $request->input('table_reference', '')), 0, 64);
+            if ($tableRef !== '') {
+                $changes['table_reference'] = $tableRef;
+            }
+            if (trim((string) $request->input('notes', '')) !== '') {
+                $changes['notes'] = $request->input('notes');
+            }
+            if ($request->customer_name) {
+                $changes['customer_id'] = Customer::firstOrCreate(
+                    ['store_id' => $store->id, 'name' => $request->customer_name],
+                    ['customer_type' => $customerType],
+                )->id;
+            }
+            if ($changes !== []) {
+                $hold->update($changes);
+            }
+
+            DB::commit();
+
+            $hold->refresh()->load(['items', 'store']);
+
+            \App\Services\ActivityLogger::log(
+                store: $store,
+                action: 'open_bill.updated',
+                description: "Open bill {$hold->transaction_number} diperbarui".($hold->table_reference ? " (meja {$hold->table_reference})" : ''),
+                subject: $hold,
+                metadata: [
+                    'transaction_number' => $hold->transaction_number,
+                    'total_before' => $before,
+                    'total_amount' => (float) $hold->subtotal,
+                    'table_reference' => $hold->table_reference,
+                ]
+            );
+
+            \App\Support\KitchenOrders::refreshItems($store, $hold, [
+                'order_type' => $hold->order_type,
+                'table_number' => $hold->table_reference,
+                'notes' => $hold->notes,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'updated' => true,
+                'message' => 'Pesanan diperbarui',
+                'transaction' => $this->receiptTransactionPayload($hold, $store),
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1787,6 +1926,13 @@ class POSController extends Controller
                 'service_charge_percent' => 'nullable|numeric|min:0|max:100',
                 'tip_amount' => 'nullable|numeric|min:0|max:'.self::MAX_PAYMENT_AMOUNT,
                 'split_bill_count' => 'nullable|integer|min:1|max:20',
+                // Isi keranjang terkini (tamu menambah pesanan setelah bill dibuka).
+                'items' => 'nullable|array|min:1',
+                'items.*.product_id' => 'required_with:items|exists:products,id',
+                'items.*.product_variant_id' => 'nullable|integer|exists:product_variants,id',
+                'items.*.quantity' => ['required_with:items', 'numeric', 'min:0.0001'],
+                'items.*.modifiers' => 'nullable|array',
+                'items.*.notes' => 'nullable|string|max:150',
                 'payments' => 'nullable|array|max:5',
                 'payments.*.method' => ['required_with:payments', 'string', Rule::in(TransactionPayment::METHODS)],
                 'payments.*.amount' => 'required_with:payments|numeric|min:0.01|max:'.self::MAX_PAYMENT_AMOUNT,
@@ -1824,6 +1970,20 @@ class POSController extends Controller
         DB::beginTransaction();
 
         try {
+            $itemsChanged = false;
+            if (is_array($request->input('items')) && $request->input('items') !== []) {
+                // Kunci bill lalu samakan isinya dengan keranjang kasir, supaya menu
+                // tambahan ikut tertagih dan stoknya terpotong.
+                $transaction = Transaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+                if ($transaction->order_status !== 'open' || $transaction->payment_status !== 'unpaid') {
+                    throw new \Exception('Pesanan ini sudah diproses sebelumnya.');
+                }
+                $customerType = ($store->settings['wholesale_enabled'] ?? false) && $request->input('customer_type') === 'grosir' ? 'grosir' : 'ecer';
+                $this->replaceOrderHoldItems($store, $transaction, $request->input('items'), $customerType);
+                $transaction->refresh();
+                $itemsChanged = true;
+            }
+
             $items = TransactionItem::query()
                 ->where('transaction_id', $transaction->id)
                 ->with(['product', 'productVariant'])
@@ -1989,6 +2149,14 @@ class POSController extends Controller
                     'split_payment' => count($paymentLines) > 1,
                 ]
             );
+
+            if ($itemsChanged) {
+                \App\Support\KitchenOrders::refreshItems($store, $transaction->fresh(), [
+                    'order_type' => $transaction->order_type,
+                    'table_number' => $transaction->table_reference,
+                    'notes' => $transaction->notes,
+                ]);
+            }
 
             $payload = $this->receiptTransactionPayload($transaction->fresh(), $store);
             $payload['loyalty_points_earned'] = $pointsEarned;

@@ -88,6 +88,68 @@ final class KitchenOrders
     }
 
     /**
+     * Isi pesanan berubah (open bill ditambah menu): samakan item di papan dapur.
+     * Menu yang sudah dicentang tetap tercentang; menu baru masuk belum dibuat dan
+     * pesanan yang sudah Siap/Diserahkan kembali ke "Sedang Dibuat".
+     * Belum ada entri → dibuat seperti biasa. Tidak pernah melempar error ke kasir.
+     *
+     * @param  array<string, mixed>  $attrs
+     */
+    public static function refreshItems(Store $store, Transaction $transaction, array $attrs = []): ?QueueEntry
+    {
+        if (! self::shouldEnqueue($store)) {
+            return null;
+        }
+
+        try {
+            $entry = QueueEntry::query()->where('transaction_id', $transaction->id)->first();
+            if (! $entry || $entry->status === 'cancelled') {
+                return $entry ? null : self::enqueue($store, $transaction, $attrs);
+            }
+
+            $transaction->unsetRelation('items');
+            $fresh = self::itemsFor($transaction);
+
+            // Pakai ulang tanda "done" dari baris lama yang sama persis (nama, varian, pilihan, jumlah).
+            $key = fn (array $i) => json_encode([$i['product_name'] ?? '', $i['variant'] ?? null, $i['modifiers'] ?? [], $i['quantity'] ?? 0]);
+            $pool = [];
+            foreach ((array) $entry->items as $old) {
+                if (! empty($old['done'])) {
+                    $pool[$key($old)] = ($pool[$key($old)] ?? 0) + 1;
+                }
+            }
+            foreach ($fresh as &$item) {
+                $k = $key($item);
+                if (($pool[$k] ?? 0) > 0) {
+                    $item['done'] = true;
+                    $pool[$k]--;
+                }
+            }
+            unset($item);
+
+            $update = ['items' => $fresh];
+            $pending = collect($fresh)->contains(fn ($i) => empty($i['done']));
+            if ($pending && in_array($entry->status, ['ready', 'completed'], true)) {
+                $update['status'] = 'serving';
+                $update['ready_at'] = null;
+                $update['completed_at'] = null;
+            }
+            $entry->update($update);
+
+            self::broadcast(KitchenQueueUpdated::fromEntry($entry->fresh()->load('transaction:id,transaction_number,order_type,table_reference')));
+
+            return $entry;
+        } catch (\Throwable $e) {
+            Log::warning('[dapur] gagal memperbarui item antrean dapur', [
+                'transaction_id' => $transaction->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * Item untuk dapur: nama, jumlah, varian, dan pilihan/catatan (mis. "less sugar").
      *
      * @return list<array{product_name: string, quantity: int|float, variant: string|null, modifiers: list<array{label: string}>}>
