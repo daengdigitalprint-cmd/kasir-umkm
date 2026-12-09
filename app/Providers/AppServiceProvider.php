@@ -24,7 +24,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->muteIdleJumpBridge();
+    }
+
+    /**
+     * NativePHP Mobile mengirim dua panggilan ke "Jump bridge" (TCP 127.0.0.1:3002)
+     * saat boot di setiap request: setelan overlay FPS dan tema UI. Tanpa sesi
+     * `native:jump`, tidak ada yang mendengarkan di port itu, dan di Windows tiap
+     * percobaan sambung baru gagal setelah ±2 detik, sehingga semua halaman
+     * bertambah ±4 detik. Di luar sesi Jump, bridge dibungkam supaya kedua
+     * panggilan itu langsung selesai. JUMP_BRIDGE_PORT adalah penanda sesi Jump
+     * yang dipakai paketnya sendiri; di perangkat, bridge ini tidak dipakai.
+     */
+    private function muteIdleJumpBridge(): void
+    {
+        if (getenv('JUMP_BRIDGE_PORT') !== false || $this->app->runningUnitTests()) {
+            return;
+        }
+
+        if (class_exists(\Native\Mobile\JumpBridge::class)) {
+            \Native\Mobile\JumpBridge::instance()->mute();
+        }
     }
 
     /**
