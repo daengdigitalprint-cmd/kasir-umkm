@@ -16,7 +16,6 @@ use App\Models\WaMessage;
 use App\Services\AI\Providers\AiProviderInterface;
 use App\Services\AI\Providers\OpenAiCompatibleProvider;
 use App\Support\AdLeadQualifier;
-use App\Support\PlanModules;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -235,13 +234,19 @@ TXT;
             $sections[] = "CONTOH BALASAN ADMIN (tiru nada dan panjangnya, jangan disalin mentah)\n".$examples;
         }
 
-        $sections[] = "PENGETAHUAN PRODUK\n".$this->knowledge($setting);
-
-        // Rincian fitur untuk usaha yang sedang dibicarakan (dari chat, memori, data lead, atau data toko).
-        $sections[] = BusinessKnowledge::section($topic.' '.($contact?->memory ?? ''), array_filter([
+        // Usaha yang sedang dibicarakan, dikenali dari chat, memori, data lead, atau data toko.
+        $topicText = $topic.' '.($contact?->memory ?? '');
+        $typeKeys = array_values(array_filter([
             $lead?->business_type ?? $contact?->lead?->business_type,
             rescue(fn () => $contact?->user?->store?->business_type, null, false),
         ]));
+
+        // Modul dan fitur paket yang tidak relevan dengan usahanya tidak ikut diberikan ke bot,
+        // karena larangan lewat instruksi saja tidak dipatuhi model.
+        $sections[] = "PENGETAHUAN PRODUK\n".$this->knowledge($setting, BusinessKnowledge::groups($topicText, $typeKeys));
+
+        // Rincian fitur khusus untuk usaha itu.
+        $sections[] = BusinessKnowledge::section($topicText, $typeKeys);
 
         $contactData = $this->contactData($contact, $lead);
 
@@ -298,7 +303,10 @@ TXT;
     }
 
     /** Fakta produk: paket dari database + tautan resmi + tambahan dari admin. */
-    private function knowledge(WaBotSetting $setting): string
+    /**
+     * @param  list<string>  $groups  kelompok usaha yang sedang dibicarakan
+     */
+    private function knowledge(WaBotSetting $setting, array $groups = []): string
     {
         $lines = [
             '- Nama produk: Kasir UMKM by MaccaPOS. Aplikasi kasir (POS) untuk UMKM.',
@@ -308,7 +316,7 @@ TXT;
             '- Panduan tertulis: '.url('/panduan'),
         ];
 
-        $lines = array_merge($lines, $this->planFacts());
+        $lines = array_merge($lines, $this->planFacts($groups));
 
         if (filled($setting->knowledge)) {
             $lines[] = '';
@@ -326,7 +334,7 @@ TXT;
      *
      * @return array<int, string>
      */
-    private function planFacts(): array
+    private function planFacts(array $businessGroups = []): array
     {
         $plans = rescue(fn () => SubscriptionPlan::query()->active()->ordered()->get(), collect(), false);
 
@@ -362,17 +370,19 @@ TXT;
             $lines[] = "Paket {$name}: ".($prices->isEmpty() ? 'gratis, tanpa batas masa aktif' : $prices->implode(', atau ')).'.';
             $lines[] = '  Batas: '.$limit($main->max_products, 'produk').', '.$limit($main->max_customers, 'pelanggan').', '.((int) ($main->max_stores ?: 1)).' outlet.';
 
-            $features = collect((array) $main->features)->filter(fn ($feature) => is_string($feature) && $feature !== '')->implode('; ');
+            $features = collect((array) $main->features)
+                ->filter(fn ($feature) => is_string($feature) && $feature !== '' && BusinessKnowledge::featureIsRelevant($feature, $businessGroups))
+                ->implode('; ');
 
             if ($features !== '') {
                 $lines[] = '  Fitur: '.$features.'.';
             }
         }
 
-        $paidOnly = collect(PlanModules::MODULES)->pluck('label')->filter()->implode(', ');
+        $paidOnly = implode(', ', BusinessKnowledge::relevantModules($businessGroups));
 
         if ($paidOnly !== '') {
-            $lines[] = 'Modul yang hanya bisa dipakai di paket berbayar: '.$paidOnly.'.';
+            $lines[] = 'Modul yang hanya bisa dipakai di paket berbayar'.($businessGroups === [] ? '' : ' (yang relevan untuk usaha ini)').': '.$paidOnly.'.';
         }
 
         return $lines;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\SalesBot;
 
 use App\Support\JenisUsaha;
+use App\Support\PlanModules;
 
 /**
  * Pengetahuan per jenis usaha untuk bot CS/Sales.
@@ -48,6 +49,87 @@ final class BusinessKnowledge
         'laundry' => ['aplikasi-kasir-laundry'],
         'barbershop' => ['aplikasi-kasir-barbershop'],
     ];
+
+    /**
+     * Kelompok usaha tiap halaman, dipakai untuk menyaring modul yang relevan.
+     *
+     * @var array<string, string>
+     */
+    private const GROUPS = [
+        'aplikasi-kasir-cafe' => 'fnb',
+        'aplikasi-kasir-restoran' => 'fnb',
+        'aplikasi-kasir-toko-kelontong' => 'retail',
+        'aplikasi-kasir-toko-retail' => 'retail',
+        'aplikasi-kasir-toko-roti' => 'bakery',
+        'aplikasi-kasir-apotek' => 'pharmacy',
+        'aplikasi-kasir-laundry' => 'laundry',
+        'aplikasi-kasir-barbershop' => 'barbershop',
+    ];
+
+    /**
+     * Modul berbayar yang hanya masuk akal untuk kelompok usaha tertentu.
+     * Modul yang tidak terdaftar di sini relevan untuk semua usaha.
+     *
+     * @var array<string, list<string>>
+     */
+    private const MODULE_GROUPS = [
+        'recipes' => ['fnb', 'bakery'],
+        'productions' => ['fnb', 'bakery'],
+        'scan_meja' => ['fnb'],
+        'kitchen_queue' => ['fnb'],
+        'upsell' => ['fnb', 'bakery'],
+        'delivery' => ['fnb', 'bakery', 'retail', 'pharmacy'],
+    ];
+
+    /** Kata di daftar fitur paket yang menandai fitur khusus makanan & minuman. */
+    private const FNB_ONLY_FEATURE_WORDS = ['dapur', 'kitchen', 'f&b'];
+
+    /**
+     * Kelompok usaha yang sedang dibicarakan (fnb, retail, bakery, pharmacy, laundry, barbershop).
+     *
+     * @param  list<string|null>  $typeKeys
+     * @return list<string>
+     */
+    public static function groups(string $text, array $typeKeys = []): array
+    {
+        return array_values(array_unique(array_map(
+            fn (string $slug) => self::GROUPS[$slug],
+            self::detect($text, $typeKeys),
+        )));
+    }
+
+    /**
+     * Label modul berbayar yang pantas disebut untuk kelompok usaha itu.
+     * Tanpa kelompok (usahanya belum diketahui), semua modul dikembalikan.
+     *
+     * @param  list<string>  $groups
+     * @return list<string>
+     */
+    public static function relevantModules(array $groups): array
+    {
+        return collect(PlanModules::MODULES)
+            ->filter(fn (array $module, string $key) => $groups === []
+                || ! isset(self::MODULE_GROUPS[$key])
+                || array_intersect(self::MODULE_GROUPS[$key], $groups) !== [])
+            ->pluck('label')
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Apakah satu baris fitur paket pantas disebut untuk kelompok usaha itu.
+     *
+     * @param  list<string>  $groups
+     */
+    public static function featureIsRelevant(string $feature, array $groups): bool
+    {
+        if ($groups === [] || in_array('fnb', $groups, true)) {
+            return true;
+        }
+
+        return ! \Illuminate\Support\Str::contains(mb_strtolower($feature), self::FNB_ONLY_FEATURE_WORDS);
+    }
 
     /**
      * Jenis usaha yang sedang dibicarakan: yang disebut di chat didahulukan,

@@ -661,3 +661,31 @@ it('membatasi emoji lewat kode: satu per balasan, dan tidak di dua balasan bertu
 
     expect(kirimanGateway())->toBe(['Halo Kak 😊 ada yang bisa dibantu?', 'Bisa Kak']);
 });
+
+it('tidak memberi bot modul dan fitur paket yang tidak relevan dengan usahanya', function () {
+    paketUji();
+    $brain = app(SalesBotBrain::class);
+    $setting = WaBotSetting::current();
+
+    // Usaha belum diketahui: semua modul tersedia.
+    $umum = $brain->systemPrompt($setting);
+    expect($umum)->toContain('Resep')->toContain('Antrian Dapur')->toContain('Antrian dapur / kitchen (mode F&B)');
+
+    // Laundry: modul dapur, resep, dan produksi tidak ikut; yang umum tetap ada.
+    $laundry = $brain->systemPrompt($setting, null, null, 'usaha laundry kiloan');
+    expect($laundry)
+        ->toContain('Modul yang hanya bisa dipakai di paket berbayar (yang relevan untuk usaha ini): Piutang Pelanggan')
+        ->toContain('Kartu Stempel Digital')
+        ->toContain('Shift Kasir')
+        ->not->toContain('Resep')
+        ->not->toContain('Produksi')
+        ->not->toContain('Scan Meja')
+        ->not->toContain('Antrian Dapur')
+        ->not->toContain('Antrian dapur / kitchen');
+
+    // Cafe tetap melihat semuanya.
+    expect($brain->systemPrompt($setting, null, null, 'buka coffee shop'))->toContain('Resep')->toContain('Scan Meja (Menu Digital)');
+
+    expect(BusinessKnowledge::relevantModules(['barbershop']))->not->toContain('Resep')->toContain('Asisten AI')
+        ->and(BusinessKnowledge::relevantModules(['bakery']))->toContain('Resep')->toContain('Produksi')->not->toContain('Scan Meja (Menu Digital)');
+});
