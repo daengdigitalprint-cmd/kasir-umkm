@@ -2,7 +2,7 @@
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { logout } from '@/routes';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Bot, Building2, CreditCard, Crown, Handshake, History, Landmark, LogOut, MapPinned, Megaphone, Menu, Newspaper, Settings2, Shield, Ticket } from 'lucide-vue-next';
+import { Bot, Building2, CreditCard, Crown, Handshake, History, Landmark, LogOut, MapPinned, Megaphone, Menu, MessagesSquare, Newspaper, Settings2, Shield, Ticket } from 'lucide-vue-next';
 import { useRememberScroll } from '@/composables/useRememberScroll';
 import { computed, ref, type Component } from 'vue';
 
@@ -27,6 +27,7 @@ const initials = computed(() => {
 });
 
 const pendingAffiliatePayouts = computed(() => Number((page.props as any).pending_affiliate_payouts ?? 0));
+const salesBotAttention = computed(() => Number((page.props as any).sales_bot_attention ?? 0));
 
 const mobileNavOpen = ref(false);
 
@@ -70,6 +71,14 @@ const navGroups = computed<{ label: string; items: NavItem[] }[]>(() => [
         items: [
             { id: 'leads', label: 'Lead Iklan', icon: Megaphone, url: '/superadmin/leads' },
             { id: 'prospects', label: 'Cari Prospek', icon: MapPinned, url: '/superadmin/prospects' },
+            {
+                id: 'sales-bot',
+                label: 'Bot WhatsApp',
+                icon: MessagesSquare,
+                url: '/superadmin/sales-bot',
+                // Percakapan yang diserahkan bot dan menunggu dijawab admin.
+                badge: salesBotAttention.value > 0 ? salesBotAttention.value : null,
+            },
             {
                 id: 'affiliates',
                 label: 'Afiliasi',

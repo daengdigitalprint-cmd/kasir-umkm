@@ -49,3 +49,9 @@ Route::prefix('v1')->middleware(['throttle:60,1'])->group(function (): void {
         });
     });
 });
+
+// Chat WhatsApp masuk dari gateway pusat, untuk bot CS/Sales (Super Admin > Bot WhatsApp).
+// Kunci di URL dibuat otomatis dan ditampilkan di halaman pengaturan bot.
+Route::post('/webhooks/whatsapp/{secret}', [App\Http\Controllers\WhatsAppWebhookController::class, 'inbound'])
+    ->middleware('throttle:300,1')
+    ->name('api.webhooks.whatsapp');

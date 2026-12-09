@@ -1010,6 +1010,18 @@ Route::prefix('superadmin')->name('superadmin.')->middleware(['auth', 'superadmi
     Route::put('/leads/settings', [App\Http\Controllers\SuperAdmin\AdLeadController::class, 'updateSettings'])->name('leads.settings');
     Route::patch('/leads/{lead}', [App\Http\Controllers\SuperAdmin\AdLeadController::class, 'update'])->name('leads.update');
 
+    // Bot CS/Sales WhatsApp: inbox, ambil alih, memori, pengaturan, uji coba
+    Route::get('/sales-bot', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'index'])->name('sales-bot.index');
+    Route::put('/sales-bot/settings', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'updateSettings'])->name('sales-bot.settings');
+    Route::get('/sales-bot/whatsapp', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'whatsapp'])->name('sales-bot.whatsapp');
+    Route::post('/sales-bot/whatsapp/connect', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'whatsappConnect'])->middleware('throttle:10,1')->name('sales-bot.whatsapp.connect');
+    Route::post('/sales-bot/whatsapp/logout', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'whatsappLogout'])->name('sales-bot.whatsapp.logout');
+    Route::post('/sales-bot/simulate', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'simulate'])->middleware('throttle:30,1')->name('sales-bot.simulate');
+    Route::post('/sales-bot/contacts/{contact}/send', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'send'])->name('sales-bot.send');
+    Route::post('/sales-bot/contacts/{contact}/suggest', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'suggest'])->middleware('throttle:30,1')->name('sales-bot.suggest');
+    Route::post('/sales-bot/contacts/{contact}/memory', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'refreshMemory'])->name('sales-bot.memory');
+    Route::patch('/sales-bot/contacts/{contact}', [App\Http\Controllers\SuperAdmin\SalesBotController::class, 'updateContact'])->name('sales-bot.contacts.update');
+
     // Prospek penjualan dari sumber data terbuka (alat internal pemasaran)
     Route::get('/prospects', [App\Http\Controllers\SuperAdmin\ProspectController::class, 'index'])->name('prospects.index');
     Route::get('/prospects/export', [App\Http\Controllers\SuperAdmin\ProspectController::class, 'export'])->name('prospects.export');

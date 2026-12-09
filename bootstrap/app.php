@@ -94,6 +94,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Shift kasir → absensi tiap jam (idempoten), sebelum penandaan alpa harian.
         $schedule->command('attendance:from-cash-shifts')->hourlyAt(45)->withoutOverlapping();
         $schedule->command('attendance:mark-absent')->dailyAt('23:59');
+        // Bot CS/Sales WhatsApp: sapa lead iklan baru & tindak lanjuti chat yang belum dibalas.
+        $schedule->command('salesbot:follow-up')->everyFifteenMinutes()->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

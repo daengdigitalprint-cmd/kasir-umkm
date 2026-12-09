@@ -292,6 +292,10 @@ class HandleInertiaRequests extends Middleware
             'pending_affiliate_payouts' => fn () => $user?->isSuperAdmin()
                 ? (int) rescue(fn () => \App\Models\AffiliatePayout::requested()->count(), 0, false)
                 : 0,
+            // Lencana menu Bot WhatsApp: percakapan yang diserahkan bot ke admin.
+            'sales_bot_attention' => fn () => $user?->isSuperAdmin()
+                ? (int) rescue(fn () => \App\Models\WaContact::query()->where('needs_human', true)->count(), 0, false)
+                : 0,
             'csrf_token' => csrf_token(),
             'app_url' => config('app.url'),
         ];
