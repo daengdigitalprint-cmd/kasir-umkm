@@ -46,7 +46,7 @@ const errorMessage = ref<string>('');
 const defaultModelByProvider: Record<string, string> = {
     openai: 'gpt-4o-mini',
     anthropic: 'claude-3-5-haiku-20241022',
-    gemini: 'gemini-1.5-flash',
+    gemini: 'gemini-3.5-flash-lite',
     groq: 'llama-3.1-8b-instant',
     deepseek: 'deepseek-chat',
     mistral: 'mistral-small-latest',

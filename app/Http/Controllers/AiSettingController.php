@@ -260,7 +260,7 @@ class AiSettingController extends Controller
      */
     private function testGemini(string $apiKey, ?string $model): string
     {
-        $modelId = $model ?: 'gemini-1.5-flash';
+        $modelId = $model ?: 'gemini-3.5-flash-lite';
         $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/'.$modelId.':generateContent?key='.$apiKey;
 
         $response = Http::withHeaders([
