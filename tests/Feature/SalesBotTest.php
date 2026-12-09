@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WaBotSetting;
 use App\Models\WaContact;
 use App\Models\WaMessage;
+use App\Services\SalesBot\BusinessKnowledge;
 use App\Services\SalesBot\SalesBotBrain;
 use App\Support\AdLeadQualifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -613,4 +614,50 @@ it('tidak menyapa toko baru selama saklarnya mati', function () {
 
     expect(kirimanGateway())->toBeEmpty()
         ->and(WaContact::count())->toBe(0);
+});
+
+it('mengenali jenis usaha dari chat dan memberi bot fitur khususnya', function () {
+    expect(BusinessKnowledge::detect('mau tanya kalau untuk usaha laundry apa bisa'))->toBe(['aplikasi-kasir-laundry'])
+        ->and(BusinessKnowledge::detect('saya jualan kopinya di booth'))->toBe(['aplikasi-kasir-cafe'])
+        // Dari data lead atau toko, tanpa perlu disebut di chat.
+        ->and(BusinessKnowledge::detect('halo kak', ['barbershop']))->toBe(['aplikasi-kasir-barbershop'])
+        ->and(BusinessKnowledge::detect('halo kak', ['general']))->toBe([]);
+
+    $laundry = BusinessKnowledge::section('usaha laundry kiloan');
+
+    expect($laundry)
+        ->toContain('USAHA LAUNDRY')
+        ->toContain('Order per kg atau per pcs')
+        ->toContain('Status cucian')
+        ->toContain('Order laundry tersedia sejak paket gratis')
+        // Hal yang belum ada ikut diberitahukan, supaya bot tidak menjanjikannya.
+        ->toContain('Apakah pelanggan mendapat notifikasi WhatsApp otomatis? J: Belum.');
+
+    // Fitur berbayar ditandai; usaha yang tidak dikenal tidak dijabarkan.
+    expect(BusinessKnowledge::section('buka coffee shop'))->toContain('Pesan lewat QR meja')->toContain('[hanya paket berbayar]')
+        ->and(BusinessKnowledge::section('jual pulsa'))->not->toContain('Fitur yang relevan:')->toContain('jangan mengarang fitur khusus');
+});
+
+it('menyertakan info jenis usaha di prompt begitu orangnya menyebut usahanya', function () {
+    palsukanBot('Bisa Kak, ada menu Order Laundry.');
+    nyalakanBot();
+
+    kirimWebhook(['from' => '6281234567890', 'message' => 'halo'])->assertOk();
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'ai.test') && ! str_contains($request['messages'][0]['content'], 'USAHA LAUNDRY'));
+
+    kirimWebhook(['from' => '6281234567890', 'message' => 'bisa buat usaha laundry ga?'])->assertOk();
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'ai.test') && str_contains($request['messages'][0]['content'], 'USAHA LAUNDRY'));
+});
+
+it('membatasi emoji lewat kode: satu per balasan, dan tidak di dua balasan berturut-turut', function () {
+    expect(SalesBotBrain::limitEmoji(['Halo Kak 😊', 'Siap ya 🙏', 'Oke 👍🏻 mantap']))->toBe(['Halo Kak 😊', 'Siap ya', 'Oke mantap'])
+        ->and(SalesBotBrain::limitEmoji(['Halo Kak 😊', 'Ada yang bisa dibantu? ☕️'], true))->toBe(['Halo Kak', 'Ada yang bisa dibantu?']);
+
+    palsukanBot(['Halo Kak 😊 ada yang bisa dibantu? 👋', 'Bisa Kak 😊']);
+    nyalakanBot();
+
+    kirimWebhook(['from' => '6281234567890', 'message' => 'halo'])->assertOk();
+    kirimWebhook(['from' => '6281234567890', 'message' => 'bisa buat toko?'])->assertOk();
+
+    expect(kirimanGateway())->toBe(['Halo Kak 😊 ada yang bisa dibantu?', 'Bisa Kak']);
 });

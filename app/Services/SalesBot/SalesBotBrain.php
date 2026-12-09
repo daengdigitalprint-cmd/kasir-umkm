@@ -52,7 +52,7 @@ class SalesBotBrain
             return BotReply::failed('Tidak ada chat masuk yang perlu dibalas.');
         }
 
-        return $this->ask($this->systemPrompt($setting, $contact), $history);
+        return $this->ask($this->systemPrompt($setting, $contact, null, $this->topicOf($history)), $history);
     }
 
     /** Pesan follow-up ke-$nth untuk kontak yang belum membalas. */
@@ -71,9 +71,10 @@ class SalesBotBrain
         $task .= ' Bila dari obrolan jelas orangnya sudah menolak, urusannya sudah selesai, atau tidak pantas di-follow-up, balas hanya dengan '.self::SKIP.'.';
 
         $history = $this->history($contact);
+        $topic = $this->topicOf($history);
         $history[] = ['role' => 'user', 'content' => $this->instruction($task)];
 
-        return $this->ask($this->systemPrompt($setting, $contact), $this->mergeTurns($history));
+        return $this->ask($this->systemPrompt($setting, $contact, null, $topic), $this->mergeTurns($history));
     }
 
     /** Sapaan pembuka untuk lead iklan yang baru mengisi form. */
@@ -128,7 +129,7 @@ class SalesBotBrain
             return BotReply::failed('Tulis dulu pesan sebagai calon pengguna.');
         }
 
-        return $this->ask($this->systemPrompt($setting), $turns);
+        return $this->ask($this->systemPrompt($setting, null, null, $this->topicOf($turns)), $turns);
     }
 
     /**
@@ -178,7 +179,7 @@ class SalesBotBrain
 
     /* ===================== Penyusunan konteks ===================== */
 
-    public function systemPrompt(WaBotSetting $setting, ?WaContact $contact = null, ?AdLead $lead = null): string
+    public function systemPrompt(WaBotSetting $setting, ?WaContact $contact = null, ?AdLead $lead = null, string $topic = ''): string
     {
         $agent = filled($setting->agent_name) ? $setting->agent_name : 'Nisa';
         $handover = self::HANDOVER;
@@ -200,6 +201,8 @@ CARA NGOBROL
 MENJAWAB PERTANYAAN (paling penting)
 - Jawab dulu pertanyaannya sampai tuntas. Pertanyaan balik tidak boleh menggantikan jawaban.
 - Pertanyaan soal harga, perbedaan paket, batas, fitur, atau cara pakai: jawab lengkap dan spesifik dari PENGETAHUAN PRODUK. Sebut harganya, batasnya, dan nama fiturnya, bukan ringkasan samar seperti "fitur lebih lengkap".
+- Bila INFO PER JENIS USAHA memuat usaha orangnya, jawab pertanyaan "cocok tidak" atau "fiturnya apa" dari sana: sebut fitur khusus usahanya lebih dulu, baru fitur umum. Fitur bertanda [hanya paket berbayar] harus disebut berbayar.
+- Saat membandingkan paket untuk orang yang usahanya sudah diketahui, dahulukan batas dan fitur yang paling terasa bagi usaha itu (misalnya batas pelanggan untuk laundry atau barbershop, batas produk untuk toko), dan jangan mencontohkan modul yang tidak ada hubungannya dengan usahanya.
 - Untuk perbandingan paket: satu gelembung per paket. Tiap gelembung dibuka dengan nama paket dan harganya, lalu batas dan fitur utamanya dalam kalimat biasa. Sebut semua perbedaan yang penting, jangan hanya dua atau tiga.
 - Panjang mengikuti yang ditanyakan. Jawaban soal paket, harga, atau fitur boleh sampai 8 baris pendek dalam paling banyak 3 gelembung (pisahkan gelembung dengan satu baris kosong).
 - Selama orangnya BELUM bertanya soal paket, harga, atau fitur, jangan menjelaskannya. Cukup satu gelembung berisi 1 sampai 2 kalimat. Fitur baru boleh disebut (paling banyak satu) setelah dia menceritakan usahanya atau kebutuhannya.
@@ -234,6 +237,12 @@ TXT;
 
         $sections[] = "PENGETAHUAN PRODUK\n".$this->knowledge($setting);
 
+        // Rincian fitur untuk usaha yang sedang dibicarakan (dari chat, memori, data lead, atau data toko).
+        $sections[] = BusinessKnowledge::section($topic.' '.($contact?->memory ?? ''), array_filter([
+            $lead?->business_type ?? $contact?->lead?->business_type,
+            rescue(fn () => $contact?->user?->store?->business_type, null, false),
+        ]));
+
         $contactData = $this->contactData($contact, $lead);
 
         if ($contactData !== '') {
@@ -259,6 +268,7 @@ TXT;
 
         $text = <<<'TXT'
 MEMAHAMI KEBUTUHAN
+- Jangan menganggap orangnya belum daftar. Bila DATA KONTAK tidak menyebut TAHAP-nya dan dia sendiri belum bilang, tanyakan dulu apakah sudah punya akun sebelum menyuruh mendaftar atau menawarkan bantuan input.
 - Mulai menggali kebutuhan hanya setelah orangnya menyebut keperluannya (bertanya soal aplikasi, kasir, harga, atau kendalanya). Sapaan saja belum menjadi alasan untuk bertanya soal usahanya.
 - Pahami posisi orangnya sebelum menawarkan apa pun: jenis usahanya, sudah sampai TAHAP mana (belum daftar; sudah daftar tetapi produk belum diisi; produk sudah ada tetapi belum pernah transaksi; sudah dipakai), dan apa yang menghambatnya.
 - Lihat dulu DATA KONTAK dan CATATAN MEMORI. Tanyakan hanya yang belum diketahui, satu hal per balasan, tanpa terasa seperti formulir.
@@ -534,7 +544,7 @@ TXT;
             return BotReply::failed($error);
         }
 
-        $reply = self::parse($content);
+        $reply = $this->tidy(self::parse($content), $turns);
 
         if (! $reply->ok() || $reply->skip || $reply->isEmpty()) {
             return $reply;
@@ -556,7 +566,7 @@ TXT;
         )];
 
         [$content, $error] = $this->complete($messages);
-        $second = $error === null ? self::parse($content) : null;
+        $second = $error === null ? $this->tidy(self::parse($content), $turns) : null;
 
         if ($second && $second->ok() && ! $second->isEmpty() && self::unsupportedNumbers($second->text(), $sources) === []) {
             return $second;
@@ -564,6 +574,81 @@ TXT;
 
         // Dua kali tetap menyebut angka yang tidak bisa dipertanggungjawabkan: serahkan ke admin.
         return new BotReply(bubbles: ['Sebentar ya Kak, saya pastikan dulu ke tim supaya infonya tepat.'], handover: true);
+    }
+
+    /**
+     * Batasi emoji lewat kode, karena instruksi saja tidak dipatuhi model:
+     * paling banyak satu per balasan, dan tidak ada bila balasan kita
+     * sebelumnya sudah memakai emoji.
+     *
+     * @param  array<int, array{role: string, content: string}>  $turns
+     */
+    private function tidy(BotReply $reply, array $turns): BotReply
+    {
+        if (! $reply->ok() || $reply->isEmpty()) {
+            return $reply;
+        }
+
+        $previous = collect($turns)->where('role', 'assistant')->last()['content'] ?? '';
+
+        return new BotReply(
+            bubbles: self::limitEmoji($reply->bubbles, self::hasEmoji($previous)),
+            handover: $reply->handover,
+            handoverNote: $reply->handoverNote,
+        );
+    }
+
+    private const EMOJI = '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}][\x{FE0F}\x{200D}\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]*';
+
+    public static function hasEmoji(string $text): bool
+    {
+        return preg_match('/'.self::EMOJI.'/u', $text) === 1;
+    }
+
+    /**
+     * Sisakan paling banyak satu emoji di seluruh balasan; buang semuanya bila $stripAll.
+     *
+     * @param  array<int, string>  $bubbles
+     * @return array<int, string>
+     */
+    public static function limitEmoji(array $bubbles, bool $stripAll = false): array
+    {
+        $kept = $stripAll;
+
+        return collect($bubbles)
+            ->map(function (string $bubble) use (&$kept): string {
+                $bubble = (string) preg_replace_callback('/\h*'.self::EMOJI.'/u', function (array $match) use (&$kept): string {
+                    if ($kept) {
+                        return '';
+                    }
+
+                    $kept = true;
+
+                    return $match[0];
+                }, $bubble);
+
+                // Sisa pengubah emoji yang berdiri sendiri, dan spasi sebelum tanda baca.
+                $bubble = (string) preg_replace('/[\x{FE0F}\x{200D}]+(?=\s|$)/u', '', $bubble);
+
+                return trim((string) preg_replace('/\h+([.,!?])/u', '$1', $bubble));
+            })
+            ->filter(fn (string $bubble) => $bubble !== '')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Isi chat dari orangnya (tanpa instruksi sistem), untuk mengenali jenis usahanya.
+     *
+     * @param  array<int, array{role: string, content: string}>  $turns
+     */
+    private function topicOf(array $turns): string
+    {
+        return collect($turns)
+            ->where('role', 'user')
+            ->pluck('content')
+            ->reject(fn (string $content) => str_starts_with($content, '[INSTRUKSI SISTEM]'))
+            ->implode("\n");
     }
 
     /**
