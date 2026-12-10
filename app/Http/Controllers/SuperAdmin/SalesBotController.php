@@ -74,6 +74,7 @@ class SalesBotController extends Controller
             'settings' => [
                 'enabled' => $setting->enabled,
                 'reply_scope' => $setting->reply_scope,
+                'scope_keywords' => $setting->scope_keywords,
                 'lead_outreach_enabled' => $setting->lead_outreach_enabled,
                 'store_outreach_enabled' => $setting->store_outreach_enabled,
                 'store_outreach_min_hours' => (int) config('salesbot.store_outreach_min_hours', 3),
@@ -195,7 +196,8 @@ class SalesBotController extends Controller
     {
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
-            'reply_scope' => ['required', Rule::in(['all', 'known'])],
+            'reply_scope' => ['required', Rule::in(['all', 'relevant', 'known'])],
+            'scope_keywords' => ['nullable', 'string', 'max:1000'],
             'lead_outreach_enabled' => ['required', 'boolean'],
             'store_outreach_enabled' => ['required', 'boolean'],
             'followup_enabled' => ['required', 'boolean'],

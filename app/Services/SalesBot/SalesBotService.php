@@ -34,6 +34,7 @@ class SalesBotService
             $contact->botIsPaused() => 'Bot dijeda untuk kontak ini',
             $contact->needs_human => 'Menunggu admin',
             $setting->reply_scope === 'known' && ! $contact->isKnown() => 'Bukan lead atau pengguna terdaftar',
+            // Mode "relevant" disaring saat chat masuk (lihat WhatsAppWebhookController::inScope).
             default => null,
         };
     }

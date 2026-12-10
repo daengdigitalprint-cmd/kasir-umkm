@@ -17,6 +17,7 @@ class WaBotSetting extends Model
     protected $fillable = [
         'enabled',
         'reply_scope',
+        'scope_keywords',
         'lead_outreach_enabled',
         'store_outreach_enabled',
         'followup_enabled',
@@ -38,7 +39,7 @@ class WaBotSetting extends Model
     protected $attributes = [
         'enabled' => false,
         'setup_help_enabled' => true,
-        'reply_scope' => 'all',
+        'reply_scope' => 'relevant',
         'lead_outreach_enabled' => false,
         'store_outreach_enabled' => false,
         'followup_enabled' => false,

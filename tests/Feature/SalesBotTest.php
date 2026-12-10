@@ -9,6 +9,7 @@ use App\Models\WaContact;
 use App\Models\WaMessage;
 use App\Services\SalesBot\BusinessKnowledge;
 use App\Services\SalesBot\SalesBotBrain;
+use App\Services\SalesBot\TopicFilter;
 use App\Support\AdLeadQualifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -47,7 +48,8 @@ function palsukanBot(string|array $jawaban = 'Halo Kak, boleh tahu usahanya jual
 function nyalakanBot(array $ubah = []): WaBotSetting
 {
     $setting = WaBotSetting::current();
-    $setting->update(array_merge(['enabled' => true], $ubah));
+    // Kebanyakan tes memakai nomor yang belum dikenal, jadi cakupannya dibuka kecuali diminta lain.
+    $setting->update(array_merge(['enabled' => true, 'reply_scope' => 'all'], $ubah));
 
     return $setting;
 }
@@ -118,6 +120,7 @@ it('mencatat chat masuk dan membalasnya lewat gateway', function () {
 
 it('tidak membalas selama bot dimatikan, tetapi chat tetap tercatat', function () {
     palsukanBot();
+    WaBotSetting::current()->update(['reply_scope' => 'all']);
     Queue::fake();
 
     kirimWebhook(['from' => '6281234567890', 'message' => 'halo'])->assertOk();
@@ -734,4 +737,69 @@ it('tidak memberi bot modul dan fitur paket yang tidak relevan dengan usahanya',
 
     expect(BusinessKnowledge::relevantModules(['barbershop']))->not->toContain('Resep')->toContain('Asisten AI')
         ->and(BusinessKnowledge::relevantModules(['bakery']))->toContain('Resep')->toContain('Produksi')->not->toContain('Scan Meja (Menu Digital)');
+});
+
+it('mengenali chat yang membahas Kasir UMKM tanpa menangkap obrolan pribadi', function () {
+    foreach ([
+        'Halo, saya baru mengunjungi situs Kasir UMKM by MaccaPOS dan ingin bertanya tentang paket atau demo singkat.',
+        'kak mau tanya aplikasi kasirnya',
+        'ini maccapos ya?',
+        'harga kasir yang bulanan berapa',
+        'saya mau daftar kasir buat toko',
+        'ada aplikasi stok barang ga',
+    ] as $pesan) {
+        expect(TopicFilter::isAboutProduct($pesan))->toBeTrue($pesan);
+    }
+
+    foreach ([
+        'halo',
+        'bro besok jadi futsal?',
+        'tadi kasir indomaretnya lama banget',
+        'jangan lupa bayar arisan ya',
+        'p',
+    ] as $pesan) {
+        expect(TopicFilter::isAboutProduct($pesan))->toBeFalse($pesan);
+    }
+
+    // Kata kunci tambahan dari admin; yang terlalu pendek diabaikan.
+    expect(TopicFilter::isAboutProduct('saya lihat promo ramadan di ig', 'promo ramadan, ya'))->toBeTrue()
+        ->and(TopicFilter::isAboutProduct('ya besok', 'promo ramadan, ya'))->toBeFalse();
+});
+
+it('di nomor pribadi hanya melayani kontak terdaftar dan chat soal Kasir UMKM, sisanya tidak disimpan', function () {
+    palsukanBot('Halo Kak, ada yang bisa dibantu?');
+    nyalakanBot(['reply_scope' => 'relevant']);
+    leadSerius(['whatsapp' => '6281111111111']);
+
+    // Chat pribadi dari nomor tak dikenal: tidak dibalas, tidak disimpan.
+    kirimWebhook(['from' => '6285550001111', 'message' => 'bro besok jadi futsal?', 'pushName' => 'Andi'])->assertOk()->assertJson(['ignored' => true]);
+    // Balasan pribadi admin dari HP ke nomor itu juga tidak disimpan.
+    kirimWebhook(['chat' => '6285550001111@s.whatsapp.net', 'fromMe' => true, 'message' => 'jadi dong'])->assertOk()->assertJson(['ignored' => true]);
+
+    expect(WaContact::count())->toBe(0)
+        ->and(WaMessage::count())->toBe(0)
+        ->and(kirimanGateway())->toBeEmpty();
+
+    // Lead iklan menyapa: dilayani walau chatnya hanya sapaan.
+    kirimWebhook(['from' => '6281111111111', 'message' => 'halo'])->assertOk();
+    // Nomor baru yang membahas produk: dilayani, dan chat lanjutannya yang singkat tetap dilayani.
+    kirimWebhook(['from' => '6282222222222', 'message' => 'kak mau tanya aplikasi kasirnya'])->assertOk();
+    kirimWebhook(['from' => '6282222222222', 'message' => 'berapa?'])->assertOk();
+
+    expect(WaContact::pluck('phone')->sort()->values()->all())->toBe(['6281111111111', '6282222222222'])
+        ->and(WaContact::where('phone', '6282222222222')->sole()->messages()->where('direction', 'in')->count())->toBe(2)
+        ->and(kirimanGateway())->toHaveCount(3);
+});
+
+it('pada mode hanya-terdaftar tidak menyimpan chat nomor lain walau membahas produk', function () {
+    palsukanBot();
+    nyalakanBot(['reply_scope' => 'known']);
+
+    kirimWebhook(['from' => '6282222222222', 'message' => 'kak mau tanya aplikasi kasirnya'])->assertOk()->assertJson(['ignored' => true]);
+
+    expect(WaContact::count())->toBe(0)->and(kirimanGateway())->toBeEmpty();
+});
+
+it('memakai mode nomor pribadi sebagai bawaan', function () {
+    expect(WaBotSetting::current()->fresh()->reply_scope)->toBe('relevant');
 });

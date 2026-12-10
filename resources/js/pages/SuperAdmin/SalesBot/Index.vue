@@ -74,7 +74,8 @@ interface Props {
     stats: { contacts: number; attention: number; bot_replies_today: number; followups_today: number };
     settings: {
         enabled: boolean;
-        reply_scope: 'all' | 'known';
+        reply_scope: 'all' | 'relevant' | 'known';
+        scope_keywords: string | null;
         lead_outreach_enabled: boolean;
         store_outreach_enabled: boolean;
         store_outreach_min_hours: number;
@@ -299,6 +300,7 @@ const settingsSaved = ref(false);
 const settingsForm = useForm({
     enabled: props.settings.enabled,
     reply_scope: props.settings.reply_scope,
+    scope_keywords: props.settings.scope_keywords ?? '',
     lead_outreach_enabled: props.settings.lead_outreach_enabled,
     store_outreach_enabled: props.settings.store_outreach_enabled,
     followup_enabled: props.settings.followup_enabled,
@@ -599,9 +601,37 @@ const inputClass =
                             <div>
                                 <label for="bot-scope" class="mb-1 block text-xs font-semibold text-slate-600">Bot membalas siapa</label>
                                 <select id="bot-scope" v-model="settingsForm.reply_scope" :class="inputClass">
-                                    <option value="all">Semua chat pribadi yang masuk</option>
+                                    <option value="relevant">Kontak terdaftar + chat yang membahas Kasir UMKM (untuk nomor pribadi)</option>
                                     <option value="known">Hanya lead iklan dan pengguna terdaftar</option>
+                                    <option value="all">Semua chat yang masuk (nomor khusus usaha)</option>
                                 </select>
+                                <p v-if="settingsForm.reply_scope === 'all'" class="mt-1 text-xs font-medium text-amber-700">
+                                    Semua chat ke nomor ini dibalas bot dan tersimpan di inbox, termasuk chat pribadi.
+                                </p>
+                                <p v-else class="mt-1 text-xs text-slate-500">
+                                    Chat di luar pilihan ini tidak dibalas dan tidak disimpan di inbox, jadi chat pribadi Anda tetap pribadi.
+                                </p>
+                            </div>
+
+                            <div v-show="settingsForm.reply_scope === 'relevant'">
+                                <label for="bot-keywords" class="mb-1 block text-xs font-semibold text-slate-600"
+                                    >Kata kunci tambahan (opsional)</label
+                                >
+                                <textarea
+                                    id="bot-keywords"
+                                    v-model="settingsForm.scope_keywords"
+                                    rows="2"
+                                    maxlength="1000"
+                                    placeholder="mis. promo ramadan, kode iklan, nama kampanye"
+                                    :class="inputClass"
+                                />
+                                <p v-if="settingsForm.errors.scope_keywords" class="mt-1 text-xs font-medium text-red-600">
+                                    {{ settingsForm.errors.scope_keywords }}
+                                </p>
+                                <p v-else class="mt-1 text-xs text-slate-500">
+                                    Nomor baru dilayani bila chatnya menyebut Kasir UMKM, MaccaPOS, "aplikasi kasir", atau kata "kasir" bersama kata
+                                    seperti harga, paket, daftar, atau fitur. Tambahkan frasa lain di sini, dipisah koma.
+                                </p>
                             </div>
 
                             <label class="flex items-start gap-3 rounded-lg border border-slate-200 p-3">

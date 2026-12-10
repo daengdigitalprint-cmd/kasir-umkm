@@ -7,6 +7,7 @@ use App\Models\WaBotSetting;
 use App\Models\WaContact;
 use App\Models\WaMessage;
 use App\Services\SalesBot\SalesBotService;
+use App\Services\SalesBot\TopicFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -43,6 +44,12 @@ class WhatsAppWebhookController extends Controller
             return response()->json(['ok' => true, 'duplicate' => true]);
         }
 
+        // Nomor pusat bisa sekaligus nomor pribadi admin: chat di luar cakupan
+        // bot tidak disimpan sama sekali, baik yang masuk maupun balasan admin.
+        if (! $this->inScope($setting, $event)) {
+            return response()->json(['ok' => true, 'ignored' => true]);
+        }
+
         $contact = WaContact::forPhone($event['phone'], $event['from_me'] ? null : $event['name'], $event['jid']);
 
         if ($event['from_me']) {
@@ -66,6 +73,43 @@ class WhatsAppWebhookController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Apakah chat ini termasuk urusan bot menurut pengaturan "Bot membalas siapa".
+     *
+     *  - all      : semua chat pribadi.
+     *  - known    : hanya lead iklan dan pengguna terdaftar.
+     *  - relevant : kontak dikenal, kontak yang sudah ada di inbox bot, dan
+     *               nomor baru yang chatnya membahas Kasir UMKM.
+     *
+     * @param  array{phone: string, jid: string|null, name: string|null, text: string, id: string|null, from_me: bool}  $event
+     */
+    private function inScope(WaBotSetting $setting, array $event): bool
+    {
+        if ($setting->reply_scope === 'all') {
+            return true;
+        }
+
+        // Dicek tanpa menyimpan apa pun.
+        $contact = WaContact::query()->firstOrNew(['phone' => $event['phone']]);
+        $contact->linkKnownRecords();
+
+        if ($contact->isKnown()) {
+            return true;
+        }
+
+        if ($setting->reply_scope === 'known') {
+            return false;
+        }
+
+        // Percakapan yang sudah berjalan dengan bot tetap dilayani walau chat berikutnya singkat ("oke", "berapa?").
+        if ($contact->exists && $contact->last_message_at !== null) {
+            return true;
+        }
+
+        // Balasan pribadi admin ke nomor di luar inbox bukan urusan bot.
+        return ! $event['from_me'] && TopicFilter::isAboutProduct($event['text'], $setting->scope_keywords);
     }
 
     /**
