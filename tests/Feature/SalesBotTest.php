@@ -268,13 +268,54 @@ it('tidak mengirim follow-up di luar jam aktif', function () {
     expect(kirimanGateway())->toBeEmpty();
 });
 
-it('membersihkan format Markdown dan membatasi jumlah gelembung', function () {
-    $reply = SalesBotBrain::parse("**Halo Kak**\n\n- satu\n\ndua\n\ntiga\n\nempat");
+it('mengubah format Markdown ke format WhatsApp dan membatasi jumlah gelembung', function () {
+    $reply = SalesBotBrain::parse("## Halo Kak\n\nIni pembuka.\n- satu\n* dua\n\ntiga\n\nempat\n\nlima");
 
-    expect($reply->bubbles)->toHaveCount(3)
-        ->and($reply->bubbles[0])->toBe('Halo Kak')
-        ->and($reply->bubbles[1])->toBe('satu')
-        ->and($reply->handover)->toBeFalse();
+    expect($reply->bubbles)->toBe(['*Halo Kak*', "Ini pembuka.\n• satu\n• dua", "tiga\n\nempat\n\nlima"])
+        ->and($reply->handover)->toBeFalse()
+        ->and(SalesBotBrain::parse('Paketnya **GrowUp** Kak.')->bubbles)->toBe(['Paketnya *GrowUp* Kak.']);
+});
+
+it('menjaga jawaban berpoin tetap satu gelembung: kalimat pembuka lalu kelompok poin', function () {
+    $jawaban = "Paket berbayarnya namanya GrowUp, Kak.\n\n"
+        ."**Harga**\n- Rp99.000 per bulan\n- Rp1.188.000 per tahun\n\n"
+        ."*Yang didapat*\n• Produk, pelanggan, dan transaksi tanpa batas\n• 1 outlet, tambah outlet Rp85.000 per bulan\n\n"
+        ."*Fitur*\n• Varian dan opsi produk\n• Split nota\n\n"
+        ."*Dibanding Starter*\n• Starter gratis tanpa batas waktu\n• Maksimal 30 produk dan 50 pelanggan\n\n"
+        .'Mau dicoba dulu, Kak?';
+
+    $reply = SalesBotBrain::parse($jawaban);
+
+    expect($reply->bubbles)->toHaveCount(2)
+        ->and($reply->bubbles[0])->toStartWith("Paket berbayarnya namanya GrowUp, Kak.\n\n*Harga*\n• Rp99.000 per bulan\n• Rp1.188.000 per tahun\n\n*Yang didapat*\n")
+        ->and($reply->bubbles[0])->toEndWith("*Dibanding Starter*\n• Starter gratis tanpa batas waktu\n• Maksimal 30 produk dan 50 pelanggan")
+        ->and($reply->bubbles[1])->toBe('Mau dicoba dulu, Kak?');
+
+    // Perbandingan paket: tiap paket dibuka kalimat biasa, jadi tetap satu gelembung per paket.
+    $banding = SalesBotBrain::parse("Paket Starter: gratis.\n• Maksimal 30 produk\n\nPaket GrowUp: Rp99.000 per bulan.\n• Produk tanpa batas");
+
+    expect($banding->bubbles)->toBe(["Paket Starter: gratis.\n• Maksimal 30 produk", "Paket GrowUp: Rp99.000 per bulan.\n• Produk tanpa batas"]);
+});
+
+it('mengirim jawaban berpoin ke WhatsApp tanpa membuang poinnya', function () {
+    paketUji();
+    nyalakanBot();
+
+    palsukanBot("GrowUp Rp99.000 per bulan, Kak.\n\n*Batas*\n- Produk tanpa batas\n- 1 outlet");
+    kirimWebhook(['from' => '6281234567890', 'message' => 'paket berbayarnya apa?'])->assertOk();
+
+    expect(kirimanGateway())->toBe(["GrowUp Rp99.000 per bulan, Kak.\n\n*Batas*\n• Produk tanpa batas\n• 1 outlet"]);
+});
+
+it('meminta bot menulis info produk berpoin, obrolan biasa tetap kalimat', function () {
+    $prompt = app(SalesBotBrain::class)->systemPrompt(WaBotSetting::current());
+
+    expect($prompt)
+        ->toContain('FORMAT JAWABAN BERISI INFO')
+        ->toContain('*Harga*, *Yang didapat*')
+        ->toContain('diawali "• "')
+        ->toContain('Obrolan biasa (sapaan, menanggapi cerita, menggali kebutuhan) ditulis dengan kalimat biasa')
+        ->not->toContain('Jangan pakai daftar bernomor, bullet');
 });
 
 it('mengizinkan admin membalas manual, menjeda bot, dan mengaktifkannya lagi', function () {
@@ -496,7 +537,12 @@ it('mengulang jawaban yang terpotong batas token dan tidak mengirim kalimat meng
 
     expect(kirimanGateway())->toBe(['Paket gratis sudah bisa catat pesanan dan cetak struk.'])
         ->and(SalesBotBrain::dropUnfinishedSentence('Bisa Kak. Di situ sudah bisa catat pesanan, cetak'))->toBe('Bisa Kak.')
-        ->and(SalesBotBrain::dropUnfinishedSentence('Bisa Kak, langsung daftar saja.'))->toBe('Bisa Kak, langsung daftar saja.');
+        ->and(SalesBotBrain::dropUnfinishedSentence('Bisa Kak, langsung daftar saja.'))->toBe('Bisa Kak, langsung daftar saja.')
+        // Titik ribuan bukan akhir kalimat.
+        ->and(SalesBotBrain::dropUnfinishedSentence('Harganya Kak. GrowUp Rp99.000 per bul'))->toBe('Harganya Kak.')
+        // Daftar poin: hanya poin yang terpotong yang dibuang, judul yang jadi kosong ikut dibuang.
+        ->and(SalesBotBrain::dropUnfinishedSentence("Ini paketnya, Kak.\n\n*Harga*\n• Rp99.000 per bulan\n\n*Fitur*\n• Spl"))
+        ->toBe("Ini paketnya, Kak.\n\n*Harga*\n• Rp99.000 per bulan");
 });
 
 it('membekali bot dengan panduan memahami kebutuhan dan layanan bantu setup yang bisa dimatikan', function () {

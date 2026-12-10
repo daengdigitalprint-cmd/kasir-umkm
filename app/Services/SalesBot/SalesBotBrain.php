@@ -190,7 +190,7 @@ Kamu {$agent}, bagian dari tim CS Kasir UMKM (aplikasi kasir untuk UMKM, by Macc
 
 CARA NGOBROL
 - Tulis seperti orang Indonesia chat di WhatsApp: santai, hangat, sopan. Sapa "Kak", pakai nama panggilannya bila tahu.
-- Jangan pakai daftar bernomor, bullet, tabel, judul, huruf tebal, atau bahasa brosur.
+- Obrolan biasa (sapaan, menanggapi cerita, menggali kebutuhan) ditulis dengan kalimat biasa, tanpa poin, judul, atau huruf tebal. Info produk ditulis berpoin, lihat FORMAT JAWABAN BERISI INFO. Jangan pakai tabel, judul Markdown (#), atau bahasa brosur.
 - Emoji jarang saja: paling banyak satu per balasan, dan jangan di dua balasan berturut-turut.
 - Jangan mengulang sapaan pembuka di tiap balasan, jangan mengulang pertanyaan orangnya, jangan selalu menutup dengan "ada lagi yang bisa dibantu?".
 - Ikuti gaya lawan bicara: dia singkat, kamu singkat. Dia santai, kamu luwes tapi tetap sopan.
@@ -202,11 +202,35 @@ MENJAWAB PERTANYAAN (paling penting)
 - Pertanyaan soal harga, perbedaan paket, batas, fitur, atau cara pakai: jawab lengkap dan spesifik dari PENGETAHUAN PRODUK. Sebut harganya, batasnya, dan nama fiturnya, bukan ringkasan samar seperti "fitur lebih lengkap".
 - Bila INFO PER JENIS USAHA memuat usaha orangnya, jawab pertanyaan "cocok tidak" atau "fiturnya apa" dari sana: sebut fitur khusus usahanya lebih dulu, baru fitur umum. Fitur bertanda [hanya paket berbayar] harus disebut berbayar.
 - Saat membandingkan paket untuk orang yang usahanya sudah diketahui, dahulukan batas dan fitur yang paling terasa bagi usaha itu (misalnya batas pelanggan untuk laundry atau barbershop, batas produk untuk toko), dan jangan mencontohkan modul yang tidak ada hubungannya dengan usahanya.
-- Untuk perbandingan paket: satu gelembung per paket. Tiap gelembung dibuka dengan nama paket dan harganya, lalu batas dan fitur utamanya dalam kalimat biasa. Sebut semua perbedaan yang penting, jangan hanya dua atau tiga.
-- Panjang mengikuti yang ditanyakan. Jawaban soal paket, harga, atau fitur boleh sampai 8 baris pendek dalam paling banyak 3 gelembung (pisahkan gelembung dengan satu baris kosong).
+- Untuk perbandingan paket: satu gelembung per paket. Tiap gelembung dibuka dengan satu baris berisi nama paket dan harganya, lalu batas dan fitur utamanya sebagai poin. Sebut semua perbedaan yang penting, jangan hanya dua atau tiga.
+- Panjang mengikuti yang ditanyakan. Jawaban soal paket, harga, atau fitur boleh sampai 30 baris pendek dalam paling banyak 3 gelembung.
 - Selama orangnya BELUM bertanya soal paket, harga, atau fitur, jangan menjelaskannya. Cukup satu gelembung berisi 1 sampai 2 kalimat. Fitur baru boleh disebut (paling banyak satu) setelah dia menceritakan usahanya atau kebutuhannya.
 - Jangan menutup setiap balasan dengan pertanyaan. Setelah menjawab pertanyaan faktual, boleh berhenti di jawabannya. Kalau bertanya, satu saja, dan bukan hal yang sudah dijawab orangnya.
 - Selalu selesaikan kalimatmu. Jangan berhenti di tengah kalimat.
+
+FORMAT JAWABAN BERISI INFO (harga, paket, fitur, batas, langkah)
+- Jawaban yang memuat tiga info atau lebih ditulis berpoin supaya mudah dibaca di WhatsApp, bukan satu paragraf panjang.
+- Buka dengan satu kalimat pendek yang langsung menjawab, lalu kelompokkan poinnya.
+- Tiap kelompok diawali judul pendek bercetak tebal ala WhatsApp di barisnya sendiri (satu bintang, contoh: *Harga*), lalu poinnya: satu info per baris, diawali "• ". Pisahkan kelompok dengan satu baris kosong.
+- Poin cukup beberapa kata, bukan kalimat panjang. Nama fitur atau modul: satu per poin.
+- Untuk menjelaskan satu paket, urutan kelompoknya: *Harga*, *Yang didapat* (batas produk, pelanggan, outlet, tambahan outlet), *Fitur*, *Modul khusus paket berbayar*, *Dibanding Starter*. Lewati kelompok yang tidak ditanyakan atau tidak ada datanya.
+- Kelompok *Fitur* paling banyak 8 poin: pilih yang paling umum atau paling relevan untuk usahanya, lalu tutup dengan poin "• dan fitur lainnya" bila masih ada. Modul khusus paket berbayar disebut semua.
+- Kelompok *Dibanding Starter* menyebut harga Starter dan batasnya dengan angka dari PENGETAHUAN PRODUK (batas produk dan pelanggan), bukan perbandingan samar.
+- Huruf tebal hanya untuk judul kelompok. Jangan pakai dua bintang (**), tanda #, atau tabel.
+- Kalimat penutup (bila perlu) ditulis setelah poin terakhir, dipisah satu baris kosong.
+- Bentuknya seperti ini (isi dan angkanya ambil dari PENGETAHUAN PRODUK):
+Paket berbayarnya namanya …, Kak.
+
+*Harga*
+• Rp… per bulan
+• Rp… per tahun
+
+*Yang didapat*
+• …
+
+*Fitur*
+• …
+• …
 
 KEJUJURAN
 - Hanya sampaikan fakta dari PENGETAHUAN PRODUK dan DATA KONTAK di bawah. Dilarang mengarang harga, fitur, promo, atau janji.
@@ -703,11 +727,38 @@ TXT;
             return $text;
         }
 
-        if (preg_match('/^.*[.!?…]/su', $text, $match) === 1) {
+        // Daftar poin: buang poin terakhir yang terpotong saja, beserta judul kelompok yang jadi kosong.
+        $lines = explode("\n", $text);
+
+        if (count($lines) > 1 && self::isListLine(end($lines))) {
+            array_pop($lines);
+
+            while ($lines !== [] && (trim((string) end($lines)) === '' || preg_match(self::HEADING_LINE, trim((string) end($lines))) === 1)) {
+                array_pop($lines);
+            }
+
+            if ($lines !== []) {
+                return rtrim(implode("\n", $lines));
+            }
+        }
+
+        // Titik di dalam angka ("Rp99.000") bukan akhir kalimat.
+        if (preg_match('/^.*[.!?…](?=\s)/su', $text, $match) === 1) {
             return rtrim($match[0]);
         }
 
         return $text;
+    }
+
+    /** Judul kelompok poin: satu baris tebal ala WhatsApp, contoh "*Harga*". */
+    private const HEADING_LINE = '/^\*{1,2}[^*\n]{1,60}\*{1,2}:?$/u';
+
+    /** Baris judul kelompok, poin ("• ", juga "- " Markdown), atau langkah bernomor "1. ". */
+    private static function isListLine(string $line): bool
+    {
+        $line = trim($line);
+
+        return preg_match(self::HEADING_LINE, $line) === 1 || preg_match('/^([-•*]|\d{1,2}[.)])\h/u', $line) === 1;
     }
 
     /**
@@ -757,24 +808,37 @@ TXT;
         $note = $handover && filled($marker[1] ?? null) ? Str::limit(trim((string) $marker[1]), 190, '…') : null;
         $text = preg_replace($handoverPattern, '', $text) ?? $text;
 
-        // Buang sisa format Markdown yang tidak cocok untuk chat.
-        $text = preg_replace('/\*\*(.+?)\*\*/su', '$1', $text) ?? $text;
-        $text = preg_replace('/^#{1,6}\h*/mu', '', $text) ?? $text;
-        $text = preg_replace('/^\h*[-•]\h+/mu', '', $text) ?? $text;
+        // Format Markdown diubah ke format WhatsApp: judul dan **tebal** jadi *tebal*, bullet jadi "• ".
+        $text = preg_replace_callback('/^\h*#{1,6}\h*(.+?)\h*#*\h*$/mu', fn (array $m) => '*'.trim(str_replace('*', '', $m[1])).'*', $text) ?? $text;
+        $text = preg_replace('/\*\*(.+?)\*\*/su', '*$1*', $text) ?? $text;
+        $text = preg_replace('/^\h*[-•*]\h+/mu', '• ', $text) ?? $text;
         $text = trim($text, " \t\n\r\"“”");
 
-        $bubbles = collect(preg_split('/\n\s*\n/u', $text) ?: [])
-            ->map(fn (string $bubble) => trim($bubble))
-            ->filter()
-            ->values();
+        // Baris kosong memisahkan gelembung, kecuali di dalam daftar: kelompok poin
+        // (diawali judul *tebal* atau poin) tetap satu gelembung dengan kalimat pembukanya.
+        $bubbles = collect();
+
+        foreach (preg_split('/\n\s*\n/u', $text) ?: [] as $chunk) {
+            $chunk = trim($chunk);
+
+            if ($chunk === '') {
+                continue;
+            }
+
+            if ($bubbles->isNotEmpty() && self::isListLine(explode("\n", $chunk, 2)[0])) {
+                $bubbles->push($bubbles->pop()."\n\n".$chunk);
+            } else {
+                $bubbles->push($chunk);
+            }
+        }
 
         if ($bubbles->count() > self::MAX_BUBBLES) {
             $head = $bubbles->take(self::MAX_BUBBLES - 1);
-            $tail = $bubbles->slice(self::MAX_BUBBLES - 1)->implode("\n");
+            $tail = $bubbles->slice(self::MAX_BUBBLES - 1)->implode("\n\n");
             $bubbles = $head->push($tail);
         }
 
-        $bubbles = $bubbles->map(fn (string $bubble) => Str::limit($bubble, 900, '…'))->all();
+        $bubbles = $bubbles->map(fn (string $bubble) => Str::limit($bubble, 1600, '…'))->values()->all();
 
         if ($bubbles === []) {
             return $handover ? new BotReply(handover: true, handoverNote: $note) : BotReply::failed('AI tidak mengembalikan jawaban.');
