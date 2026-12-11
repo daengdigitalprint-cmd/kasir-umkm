@@ -726,6 +726,15 @@ const selectClass =
                 <Button v-else as="a" href="/products/create" class="mt-4 bg-primary text-white hover:bg-primary/90"
                     ><Plus class="mr-1 h-4 w-4" /> Tambah Produk</Button
                 >
+                <!-- Toko ikan: isi cepat dengan produk contoh (tombol di header tidak tampil di HP) -->
+                <div v-if="fishEnabled && !hasFilters" class="mt-3">
+                    <Button variant="outline" :disabled="sampleFishForm.processing" @click="addSampleFish">
+                        <Loader2 v-if="sampleFishForm.processing" class="mr-1 h-4 w-4 animate-spin" />
+                        <Sparkles v-else class="mr-1 h-4 w-4" />
+                        Tambah Ikan Contoh
+                    </Button>
+                    <p class="mt-2 text-xs text-slate-500">8 ikan siap jual per kg, tinggal sesuaikan harga dan stok.</p>
+                </div>
             </div>
 
             <!-- Tampilan daftar -->

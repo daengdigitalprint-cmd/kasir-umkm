@@ -14,6 +14,7 @@ use App\Support\FishFeatures;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Toko demo "Ikan Segar Bahari" untuk mencoba kasir timbang (jenis usaha ikan):
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Hash;
  *
  *   php artisan db:seed --class=DemoTokoIkanSeeder
  *
- * Login: demo.ikan@kasirumkm.test / password (lokal saja). Aman diulang: toko, akun,
+ * Login: demo.ikan@kasirumkm.test / password (lokal). Di server: php artisan demo:toko-ikan --production (kata sandi acak). Aman diulang: toko, akun,
  * produk, dan grup diperbarui di tempat; transaksi yang sudah ada tidak dihapus.
  */
 class DemoTokoIkanSeeder extends Seeder
@@ -30,15 +31,22 @@ class DemoTokoIkanSeeder extends Seeder
 
     public const STORE_SLUG = 'demo-ikan-segar-bahari';
 
+    /** Kata sandi akun demo; null = "password" (hanya dipakai di local). */
+    public ?string $password = null;
+
+    /** Diisi true oleh perintah demo:toko-ikan --production. */
+    public bool $allowProduction = false;
+
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing'])) {
-            $this->command?->error('Seeder toko ikan hanya untuk local.');
+        if (! app()->environment(['local', 'testing']) && ! $this->allowProduction) {
+            $this->command?->error('Seeder toko ikan hanya untuk local. Di server pakai: php artisan demo:toko-ikan --production');
 
             return;
         }
+        $password = $this->password ?? 'password';
 
-        DB::transaction(function () {
+        DB::transaction(function () use ($password) {
             $plan = SubscriptionPlan::query()->where('slug', 'bisnis')->first();
 
             $store = Store::query()->updateOrCreate(['slug' => self::STORE_SLUG], [
@@ -62,7 +70,7 @@ class DemoTokoIkanSeeder extends Seeder
 
             $owner = User::query()->updateOrCreate(['email' => self::EMAIL], [
                 'name' => 'Bu Ani (Owner)',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($password),
                 'role' => 'owner',
                 'store_id' => $store->id,
                 'email_verified_at' => now(),
@@ -91,24 +99,31 @@ class DemoTokoIkanSeeder extends Seeder
                 'sort_order' => 0,
             ]);
 
-            // [nama, kategori, harga, stok, satuan, timbangan?]
+            // [nama, kategori, harga, stok, satuan, timbangan?, ilustrasi]
             $items = [
-                ['Ikan nila', 'Ikan Air Tawar', 36000, 12, 'kg', true],
-                ['Ikan lele', 'Ikan Air Tawar', 26000, 15, 'kg', true],
-                ['Ikan gurame', 'Ikan Air Tawar', 55000, 6, 'kg', true],
-                ['Ikan bandeng', 'Ikan Laut', 37000, 10, 'kg', true],
-                ['Ikan kembung', 'Ikan Laut', 46000, 9, 'kg', true],
-                ['Ikan cakalang', 'Ikan Laut', 42000, 5, 'kg', true],
-                ['Kakap merah', 'Ikan Laut', 88000, 3, 'kg', true],
-                ['Ikan tenggiri', 'Ikan Laut', 95000, 4, 'kg', true],
-                ['Udang vaname', 'Udang & Kerang', 88000, 4.8, 'kg', true],
-                ['Cumi-cumi', 'Cumi & Sotong', 78000, 3.5, 'kg', true],
-                ['Bakso ikan', 'Olahan & Frozen', 24000, 8, 'pack', false],
-                ['Bandeng presto', 'Olahan & Frozen', 28000, 6, 'pack', false],
-                ['Bumbu racik ikan', 'Bumbu', 2500, 30, 'bungkus', false],
+                ['Ikan nila', 'Ikan Air Tawar', 36000, 12, 'kg', true, 'ikan-nila'],
+                ['Ikan lele', 'Ikan Air Tawar', 26000, 15, 'kg', true, 'ikan-lele'],
+                ['Ikan gurame', 'Ikan Air Tawar', 55000, 6, 'kg', true, null],
+                ['Ikan bandeng', 'Ikan Laut', 37000, 10, 'kg', true, 'ikan-bandeng'],
+                ['Ikan kembung', 'Ikan Laut', 46000, 9, 'kg', true, 'ikan-kembung'],
+                ['Ikan cakalang', 'Ikan Laut', 42000, 5, 'kg', true, 'ikan-cakalang'],
+                ['Kakap merah', 'Ikan Laut', 88000, 3, 'kg', true, 'kakap-merah'],
+                ['Ikan tenggiri', 'Ikan Laut', 95000, 4, 'kg', true, null],
+                ['Udang vaname', 'Udang & Kerang', 88000, 4.8, 'kg', true, 'udang-vaname'],
+                ['Cumi-cumi', 'Cumi & Sotong', 78000, 3.5, 'kg', true, 'cumi-cumi'],
+                ['Bakso ikan', 'Olahan & Frozen', 24000, 8, 'pack', false, 'bakso-ikan'],
+                ['Bandeng presto', 'Olahan & Frozen', 28000, 6, 'pack', false, null],
+                ['Bumbu racik ikan', 'Bumbu', 2500, 30, 'bungkus', false, null],
             ];
 
-            foreach ($items as $i => [$name, $categoryName, $price, $stock, $unit, $weighed]) {
+            foreach ($items as $i => [$name, $categoryName, $price, $stock, $unit, $weighed, $art]) {
+                // Ilustrasi produk (bukan foto) dari database/seeders/assets/ikan.
+                $source = $art ? __DIR__.'/assets/ikan/'.$art.'.jpg' : null;
+                $imagePath = null;
+                if ($source && is_file($source)) {
+                    $imagePath = 'products/demo-ikan/'.$art.'.jpg';
+                    Storage::disk('public')->put($imagePath, file_get_contents($source));
+                }
                 $category = ProductCategory::query()->firstOrCreate(
                     ['store_id' => $store->id, 'name' => $categoryName],
                     ['sort_order' => $i],
@@ -124,6 +139,7 @@ class DemoTokoIkanSeeder extends Seeder
                     'allows_decimal' => $weighed,
                     'track_stock' => true,
                     'is_active' => true,
+                    'images' => $imagePath ? [$imagePath] : null,
                 ]);
                 if ($weighed && ! in_array($categoryName, ['Udang & Kerang', 'Cumi & Sotong'], true)) {
                     $product->modifierGroups()->syncWithoutDetaching([$olah->id]);
@@ -153,6 +169,6 @@ class DemoTokoIkanSeeder extends Seeder
             }
         });
 
-        $this->command?->info('Demo toko ikan siap: '.self::EMAIL.' / password');
+        $this->command?->info('Demo toko ikan siap: '.self::EMAIL.' / '.$password);
     }
 }

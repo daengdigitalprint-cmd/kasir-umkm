@@ -281,6 +281,17 @@ const profitPercent = computed<number | null>(() => {
 /** Grup pilihan tambahan (gula, topping, …) yang ditempel ke produk ini. */
 const selectedModifierGroupIds = ref<number[]>([]);
 
+// Toko ikan: satuan berat berarti dijual per timbangan; produk baru bawaannya per kg.
+watch(
+    () => form.unit,
+    (unit) => {
+        if (props.fishEnabled && ['kg', 'gram'].includes(String(unit))) form.allows_decimal = true;
+    },
+);
+onMounted(() => {
+    if (props.fishEnabled && form.unit === 'pcs') form.unit = 'kg';
+});
+
 // Toko ikan: produk timbangan langsung memakai grup Jasa olah (masih bisa dilepas manual).
 watch(
     () => form.allows_decimal,
@@ -1093,6 +1104,9 @@ const submitAndAddAnother = () => {
                                 >
                                     <option v-for="u in unitOptions" :key="u" :value="u">{{ u }}</option>
                                 </select>
+                                <p v-if="fishEnabled && form.allows_decimal" class="text-xs text-muted-foreground">
+                                    Dijual per timbangan: kasir membuka layar timbang (berat, senilai rupiah, tawar, jasa olah).
+                                </p>
                                 <div v-if="form.errors.unit" class="text-sm text-red-600">
                                     {{ form.errors.unit }}
                                 </div>
