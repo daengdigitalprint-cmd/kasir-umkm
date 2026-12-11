@@ -484,7 +484,9 @@ const selectClass =
                             <a href="/product-categories" class="cursor-pointer">Kelola kategori</a>
                         </DropdownMenuItem>
                         <DropdownMenuItem as-child>
-                            <a href="/product-option-groups" class="cursor-pointer">Pilihan tambahan (gula, topping)</a>
+                            <a href="/product-option-groups" class="cursor-pointer">{{
+                                fishEnabled ? 'Jasa olah & pilihan tambahan' : 'Pilihan tambahan (gula, topping)'
+                            }}</a>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem class="flex cursor-pointer items-center gap-2" @click="downloadExport">

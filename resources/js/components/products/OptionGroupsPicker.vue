@@ -3,9 +3,9 @@ import OptionGroupDialog from '@/components/products/OptionGroupDialog.vue';
 import type { OptionGroup } from '@/types/optionGroups';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps<{
     /** Grup pilihan milik toko. */
@@ -15,6 +15,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: number[]] }>();
+
+// Toko ikan: contoh di teks memakai jasa olah, bukan gula/topping.
+const page = usePage();
+const fishEnabled = computed(() => Boolean((page.props as { fish_enabled?: boolean }).fish_enabled));
 
 // Salinan lokal agar grup yang baru dibuat lewat popup langsung muncul tanpa reload.
 const localGroups = ref<OptionGroup[]>([...props.groups]);
@@ -63,8 +67,12 @@ function summary(group: OptionGroup): string {
         <CardHeader>
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <CardTitle>Pilihan tambahan</CardTitle>
-                    <CardDescription>
+                    <CardTitle>{{ fishEnabled ? 'Jasa olah & pilihan tambahan' : 'Pilihan tambahan' }}</CardTitle>
+                    <CardDescription v-if="fishEnabled">
+                        Mis. bersihkan, potong, fillet. Centang grup yang berlaku untuk produk ini — kasir akan ditanya saat
+                        produk ditimbang. Biaya tiap pilihan diubah lewat ikon pensil.
+                    </CardDescription>
+                    <CardDescription v-else>
                         Mis. sedikit gula, tanpa es, pakai topping. Centang grup yang berlaku untuk produk ini — kasir akan
                         ditanya saat produk ditambahkan.
                     </CardDescription>
@@ -77,7 +85,8 @@ function summary(group: OptionGroup): string {
         </CardHeader>
         <CardContent class="space-y-3">
             <p v-if="localGroups.length === 0" class="text-sm text-muted-foreground">
-                Belum ada grup pilihan. Klik "Buat grup" — tersedia contoh siap pakai seperti level gula dan topping.
+                Belum ada grup pilihan. Klik "Buat grup" — tersedia contoh siap pakai seperti
+                {{ fishEnabled ? 'jasa olah' : 'level gula dan topping' }}.
             </p>
             <div v-else class="grid gap-2 md:grid-cols-2">
                 <div

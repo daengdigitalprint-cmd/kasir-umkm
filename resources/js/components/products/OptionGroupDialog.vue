@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Plus, Trash2 } from 'lucide-vue-next';
 import type { OptionGroup, OptionGroupOption } from '@/types/optionGroups';
-import { ref, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps<{
     open: boolean;
@@ -26,8 +27,28 @@ interface Preset {
     options: Array<{ label: string; price: number }>;
 }
 
+// Toko ikan: contoh & petunjuk memakai jasa olah (biaya per kg), bukan gula/topping.
+const page = usePage();
+const fishEnabled = computed(() => Boolean((page.props as { fish_enabled?: boolean }).fish_enabled));
+
+/** Contoh toko ikan; isinya sama dengan grup bawaan App\Support\FishFeatures::ensureDefaults(). */
+const fishPresets: Preset[] = [
+    {
+        title: 'Jasa olah',
+        name: 'Jasa olah',
+        selection: 'single',
+        is_required: true,
+        options: [
+            { label: 'Tanpa olah', price: 0 },
+            { label: 'Bersihkan', price: 2000 },
+            { label: 'Potong', price: 1000 },
+            { label: 'Fillet', price: 8000 },
+        ],
+    },
+];
+
 /** Contoh siap pakai supaya pemilik toko tidak mulai dari form kosong. */
-const presets: Preset[] = [
+const defaultPresets: Preset[] = [
     {
         title: 'Level gula',
         name: 'Gula',
@@ -74,6 +95,8 @@ const presets: Preset[] = [
         ],
     },
 ];
+
+const presets = computed(() => (fishEnabled.value ? fishPresets : defaultPresets));
 
 const name = ref('');
 const selection = ref<'single' | 'multiple'>('single');
@@ -202,7 +225,9 @@ async function save() {
 
                 <div class="space-y-2">
                     <Label for="option-group-name">Nama grup *</Label>
-                    <Input id="option-group-name" v-model="name" maxlength="100" placeholder="Contoh: Gula, Topping, Level pedas" />
+                    <Input id="option-group-name" v-model="name" maxlength="100"
+                        :placeholder="fishEnabled ? 'Contoh: Jasa olah' : 'Contoh: Gula, Topping, Level pedas'"
+                    />
                 </div>
 
                 <div class="space-y-2">
@@ -215,7 +240,9 @@ async function save() {
                             <input v-model="selection" type="radio" value="single" class="mt-0.5" />
                             <span>
                                 <span class="font-medium">Pilih satu</span>
-                                <span class="block text-xs text-slate-500">Mis. gula: normal / sedikit / tanpa</span>
+                                <span class="block text-xs text-slate-500">{{
+                                    fishEnabled ? 'Mis. jasa olah: bersihkan / potong / fillet' : 'Mis. gula: normal / sedikit / tanpa'
+                                }}</span>
                             </span>
                         </label>
                         <label
@@ -225,7 +252,9 @@ async function save() {
                             <input v-model="selection" type="radio" value="multiple" class="mt-0.5" />
                             <span>
                                 <span class="font-medium">Boleh lebih dari satu</span>
-                                <span class="block text-xs text-slate-500">Mis. topping: boba + keju</span>
+                                <span class="block text-xs text-slate-500">{{
+                                    fishEnabled ? 'Mis. bersihkan + potong sekaligus' : 'Mis. topping: boba + keju'
+                                }}</span>
                             </span>
                         </label>
                     </div>
@@ -262,7 +291,11 @@ async function save() {
                             </Button>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500">Isi 0 bila pilihan tidak menambah harga.</p>
+                    <p v-if="fishEnabled" class="text-xs text-slate-500">
+                        Biaya dihitung per kg untuk produk timbangan: +Rp2.000 pada ikan 1,5 kg menambah Rp3.000. Isi 0 bila
+                        pilihan tidak menambah harga.
+                    </p>
+                    <p v-else class="text-xs text-slate-500">Isi 0 bila pilihan tidak menambah harga.</p>
                 </div>
 
                 <div v-if="error" class="text-sm text-red-600">{{ error }}</div>

@@ -5,14 +5,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { confirmDelete, toastSuccess } from '@/lib/swal';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ListChecks, Pencil, Plus, Trash2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 defineProps<{
     groups: OptionGroup[];
     store: { id: number; name: string };
 }>();
+
+// Toko ikan: halaman ini tempat mengatur biaya Jasa olah, jadi judul & contohnya disesuaikan.
+const page = usePage();
+const fishEnabled = computed(() => Boolean((page.props as { fish_enabled?: boolean }).fish_enabled));
+const pageTitle = computed(() => (fishEnabled.value ? 'Jasa Olah & Pilihan Tambahan' : 'Pilihan Tambahan'));
 
 const dialogOpen = ref(false);
 const editingGroup = ref<OptionGroup | null>(null);
@@ -48,9 +53,9 @@ function priceLabel(price: number): string {
 </script>
 
 <template>
-    <Head title="Pilihan Tambahan" />
+    <Head :title="pageTitle" />
 
-    <AdminLayout title="Pilihan Tambahan">
+    <AdminLayout :title="pageTitle">
         <template #header-actions>
             <Button as="a" href="/products" variant="outline" size="sm" class="inline-flex items-center gap-2">
                 <ArrowLeft class="h-4 w-4" />
@@ -67,8 +72,13 @@ function priceLabel(price: number): string {
                                 <ListChecks class="h-5 w-5 text-primary" />
                             </div>
                             <div>
-                                <CardTitle>Grup pilihan tambahan</CardTitle>
-                                <CardDescription>
+                                <CardTitle>{{ fishEnabled ? 'Jasa olah & pilihan tambahan' : 'Grup pilihan tambahan' }}</CardTitle>
+                                <CardDescription v-if="fishEnabled">
+                                    Atur biaya jasa olah (bersihkan, potong, fillet) di sini: klik ikon pensil pada grup "Jasa
+                                    olah". Biaya dihitung per kg untuk produk timbangan dan berlaku di semua produk yang memakai
+                                    grup itu.
+                                </CardDescription>
+                                <CardDescription v-else>
                                     Mis. level gula, level es, topping. Buat sekali di sini, lalu centang di form produk yang
                                     memakainya.
                                 </CardDescription>
