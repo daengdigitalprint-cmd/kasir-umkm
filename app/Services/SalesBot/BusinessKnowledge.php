@@ -26,6 +26,7 @@ final class BusinessKnowledge
      * @var array<string, list<string>>
      */
     private const KEYWORDS = [
+        'aplikasi-kasir-penjual-ikan' => ['penjual ikan', 'pedagang ikan', 'jual ikan', 'jualan ikan', 'dagang ikan', 'ikan segar', 'ikan laut', 'ikan air tawar', 'lapak ikan', 'toko ikan', 'pasar ikan', 'hasil laut'],
         'aplikasi-kasir-laundry' => ['laundry', 'laundri', 'londri', 'kiloan', 'cuci setrika', 'cuci sepatu'],
         'aplikasi-kasir-barbershop' => ['barber', 'salon', 'pangkas', 'cukur', 'potong rambut', 'kapster'],
         'aplikasi-kasir-apotek' => ['apotek', 'apotik', 'toko obat', 'farmasi'],
@@ -48,6 +49,7 @@ final class BusinessKnowledge
         'pharmacy' => ['aplikasi-kasir-apotek'],
         'laundry' => ['aplikasi-kasir-laundry'],
         'barbershop' => ['aplikasi-kasir-barbershop'],
+        'fish' => ['aplikasi-kasir-penjual-ikan'],
     ];
 
     /**
@@ -64,6 +66,7 @@ final class BusinessKnowledge
         'aplikasi-kasir-apotek' => 'pharmacy',
         'aplikasi-kasir-laundry' => 'laundry',
         'aplikasi-kasir-barbershop' => 'barbershop',
+        'aplikasi-kasir-penjual-ikan' => 'fish',
     ];
 
     /**

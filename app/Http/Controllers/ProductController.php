@@ -416,12 +416,40 @@ class ProductController extends Controller
             'baseUnits' => BaseUnit::LABELS,
             'batchTrackingEnabled' => BatchTracking::enabled($store),
             'fnbModifierEnabled' => ($store->business_type ?? '') === 'fnb',
+            'fishEnabled' => \App\Support\FishFeatures::enabled($store),
+            // Toko ikan: grup Jasa olah otomatis tercentang untuk produk timbangan baru.
+            'weighedDefaultGroupIds' => array_values(array_filter([\App\Support\FishFeatures::ensureDefaults($store)?->id])),
             'modifierGroups' => ModifierGroupController::groupsForStore($store),
             'pharmacyFieldsEnabled' => PharmacyFeatures::enabled($store),
             'barbershopEnabled' => BarbershopFeatures::enabled($store),
             'bundleCatalogProducts' => $bundleCatalogProducts,
             'saleConsumptionCatalog' => $saleConsumptionCatalog,
         ]);
+    }
+
+    /**
+     * Membuat produk contoh untuk toko ikan (idempotent per nama).
+     */
+    public function sampleFish(Request $request)
+    {
+        $store = auth()->user()->store;
+
+        if (! $store) {
+            return redirect()->route('stores.create')
+                ->with('error', 'Anda perlu membuat toko terlebih dahulu.');
+        }
+
+        if (! \App\Support\FishFeatures::enabled($store)) {
+            return back()->with('error', 'Produk contoh ini hanya tersedia untuk toko ikan.');
+        }
+
+        $result = \App\Support\FishFeatures::addSampleProducts($store);
+
+        return back()->with('success', sprintf(
+            'Produk contoh ditambahkan: %d baru, %d sudah ada sebelumnya. Sesuaikan harga dan isi stoknya.',
+            $result['created'],
+            $result['skipped'],
+        ));
     }
 
     /**
@@ -703,6 +731,9 @@ class ProductController extends Controller
         }
 
         $this->syncModifierGroups($product, $request->input('modifier_group_ids_json'));
+        if ($request->has('fresh_days')) {
+            \App\Support\FishFeatures::saveFreshDays($product->store, $product, $request->input('fresh_days'));
+        }
 
         if (! $product->has_variants && ! $product->is_bundle) {
             $this->replaceSaleConsumptions($product, $normalizedSaleConsumptions);
@@ -812,6 +843,7 @@ class ProductController extends Controller
             'images' => $product->images ?? [],
             'image_url' => $product->getImageUrlAttribute(),
             'modifier_options' => $product->modifier_options ?? [],
+            'fresh_days' => $product->fresh_days,
             'modifier_group_ids' => $product->modifierGroups()->pluck('modifier_groups.id')->all(),
             'pharmacy_sale_class' => $product->pharmacy_sale_class ?? 'otc',
             'pharmacy_registration_no' => $product->pharmacy_registration_no ?? '',
@@ -916,6 +948,7 @@ class ProductController extends Controller
             'baseUnits' => BaseUnit::LABELS,
             'batchTrackingEnabled' => BatchTracking::enabled($store),
             'fnbModifierEnabled' => ($store->business_type ?? '') === 'fnb',
+            'fishEnabled' => \App\Support\FishFeatures::enabled($store),
             'modifierGroups' => ModifierGroupController::groupsForStore($store),
             'pharmacyFieldsEnabled' => PharmacyFeatures::enabled($store),
             'barbershopEnabled' => BarbershopFeatures::enabled($store),
@@ -1236,6 +1269,10 @@ class ProductController extends Controller
             'is_bundle' => $isBundle,
             'is_dirty' => $product->isDirty('unlimited_stock'),
         ]);
+
+        if ($request->has('fresh_days')) {
+            \App\Support\FishFeatures::saveFreshDays($product->store, $product, $request->input('fresh_days'));
+        }
 
         $modifierGroupIdsJson = $request->input('modifier_group_ids_json');
         $updateSuccess = DB::transaction(function () use ($product, $dataToUpdate, $normalizedSaleConsumptions, $modifierGroupIdsJson) {

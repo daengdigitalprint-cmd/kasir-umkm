@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardFreshnessCard from '@/components/dashboard/DashboardFreshnessCard.vue';
 import TrialBanner from '@/components/dashboard/TrialBanner.vue';
 import OwnerHrSummary, { type HrSummary } from '@/components/owner/OwnerHrSummary.vue';
 import { Button } from '@/components/ui/button';
@@ -85,6 +86,7 @@ interface ChartDataResponse {
 
 const props = defineProps<{
     stores: StoreItem[];
+    freshnessAlerts?: InstanceType<typeof DashboardFreshnessCard>['$props']['items'];
     chartData: ChartDataResponse;
     hr?: HrSummary;
     filters: { period: string; start_date: string; end_date: string; store_id: number | null };
@@ -424,6 +426,9 @@ const selectClass =
                     </div>
                 </div>
             </div>
+
+            <!-- Toko ikan: kesegaran stok -->
+            <DashboardFreshnessCard :items="props.freshnessAlerts" />
 
             <!-- Angka utama -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" :class="{ 'opacity-60': loading }">

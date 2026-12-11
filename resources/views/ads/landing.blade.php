@@ -11,6 +11,7 @@
         'pharmacy' => '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
         'laundry' => '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="13.5" r="4"/><path d="M8 6.5h.01M11 6.5h.01"/>',
         'barbershop' => '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.6 20 18M8 16.4 20 6"/>',
+        'fish' => '<path d="M3 12c3-4.5 7-6 11-6 3 0 5.5 2 7 6-1.5 4-4 6-7 6-4 0-8-1.5-11-6Z"/><path d="M3 12 1 8m2 4-2 4"/><circle cx="16" cy="11" r="1"/>',
         'general' => '<path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5"/>',
     ];
 

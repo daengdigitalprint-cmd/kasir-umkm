@@ -624,6 +624,11 @@ class ReportController extends Controller
             'barbers' => $barbers,
             'barberUserId' => $barberUserId,
             'barberBreakdown' => $barberBreakdown,
+            // Toko ikan: pendapatan jasa olah (bersihkan/potong/fillet) dipisah dari harga ikan.
+            'fishEnabled' => \App\Support\FishFeatures::enabled($store),
+            'processingBreakdown' => \App\Support\FishFeatures::enabled($store)
+                ? \App\Support\FishFeatures::processingRevenue($storeIds, $startDate, $endDate)
+                : [],
         ]);
     }
 

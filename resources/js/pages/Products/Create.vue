@@ -59,6 +59,10 @@ interface Props {
     catalogPresets?: CatalogPresets;
     batchTrackingEnabled?: boolean;
     fnbModifierEnabled?: boolean;
+    /** Toko ikan: tampilkan kolom umur jual. */
+    fishEnabled?: boolean;
+    /** Toko ikan: grup (Jasa olah) yang otomatis tercentang untuk produk timbangan. */
+    weighedDefaultGroupIds?: number[];
     modifierGroups?: OptionGroup[];
     pharmacyFieldsEnabled?: boolean;
     barbershopEnabled?: boolean;
@@ -83,6 +87,8 @@ const props = withDefaults(defineProps<Props>(), {
     catalogPresets: () => ({ categories: [], units: [] }),
     batchTrackingEnabled: false,
     fnbModifierEnabled: false,
+    fishEnabled: false,
+    weighedDefaultGroupIds: () => [],
     modifierGroups: () => [],
     pharmacyFieldsEnabled: false,
     barbershopEnabled: false,
@@ -193,6 +199,7 @@ const form = useForm({
     cost_price: 0,
     stock_quantity: 0,
     min_stock_level: 0,
+    fresh_days: '' as number | string,
     product_category_id: '' as string | number,
     brand: '',
     unit: 'pcs',
@@ -273,6 +280,17 @@ const profitPercent = computed<number | null>(() => {
 
 /** Grup pilihan tambahan (gula, topping, …) yang ditempel ke produk ini. */
 const selectedModifierGroupIds = ref<number[]>([]);
+
+// Toko ikan: produk timbangan langsung memakai grup Jasa olah (masih bisa dilepas manual).
+watch(
+    () => form.allows_decimal,
+    (weighed) => {
+        const defaults = props.weighedDefaultGroupIds ?? [];
+        if (defaults.length === 0) return;
+        const others = selectedModifierGroupIds.value.filter((id) => !defaults.includes(id));
+        selectedModifierGroupIds.value = weighed ? [...others, ...defaults] : others;
+    },
+);
 
 interface ModifierOptionRow {
     key: string;
@@ -1080,6 +1098,15 @@ const submitAndAddAnother = () => {
                                 </div>
                             </div>
 <template v-if="stockMode === 'track' && !form.is_bundle">
+                            <div v-if="fishEnabled" class="space-y-2">
+                                <Label for="fresh_days">Layak jual (hari) <span class="font-normal text-slate-400">(opsional)</span></Label>
+                                <Input id="fresh_days" v-model="form.fresh_days" type="number" min="1" max="365" step="1" placeholder="Mis. 2" />
+                                <p class="text-xs text-muted-foreground">
+                                    Dihitung dari stok masuk terakhir. Isi 2 = hari masuk dan besoknya; di hari terakhir kasir menampilkan
+                                    "Jual hari ini", sesudahnya "Lewat".
+                                </p>
+                            </div>
+
                             <div class="space-y-2">
                                 <Label for="min_stock_level">Stok minimum <span class="font-normal text-slate-400">(opsional)</span></Label>
                                 <Input
@@ -1479,6 +1506,19 @@ const submitAndAddAnother = () => {
                                 <div v-if="form.errors.base_unit" class="text-sm text-red-600">{{ form.errors.base_unit }}</div>
                             </div>
                         </div>
+                        <!-- Toko ikan: pilihan timbangan tersedia di semua paket -->
+                        <template v-if="fishEnabled && !allowsAdvancedRetail">
+                            <div class="flex items-center space-x-2">
+                                <input
+                                    id="allows_decimal_fish"
+                                    v-model="form.allows_decimal"
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                />
+                                <Label for="allows_decimal_fish">Dijual per timbangan (kg, gram)</Label>
+                            </div>
+                            <p class="ml-7 text-xs text-muted-foreground">Kasir membuka layar timbang: berat, senilai rupiah, tawar, dan jasa olah.</p>
+                        </template>
                         <template v-if="allowsAdvancedRetail">
                             <div class="flex items-center space-x-2">
                                 <input

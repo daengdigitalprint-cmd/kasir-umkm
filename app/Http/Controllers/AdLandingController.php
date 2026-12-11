@@ -77,6 +77,11 @@ class AdLandingController extends Controller
             'mark' => 'terhitung sendiri.',
             'sub' => 'Antrean pelanggan, pilih kapster, dan komisi dihitung otomatis setiap transaksi selesai.',
         ],
+        'fish' => [
+            'lead' => 'Lele 20 ribu?',
+            'mark' => 'Berat dihitung otomatis.',
+            'sub' => 'Ketuk ikan, pilih berat atau nominal, dan biaya bersihkan, potong, atau fillet langsung masuk total. Tidak ada lagi jasa olah yang lupa ditagih.',
+        ],
     ];
 
     public function show(Request $request): View

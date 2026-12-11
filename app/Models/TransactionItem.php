@@ -17,7 +17,9 @@ class TransactionItem extends Model
         'quantity',
         'free_quantity',
         'unit_price',
+        'negotiated_unit_price',
         'total_price',
+        'target_amount',
         'discount_amount',
         'tax_amount',
         'product_snapshot',
@@ -27,11 +29,29 @@ class TransactionItem extends Model
         'gross_profit_snapshot',
     ];
 
+    /** Label berat untuk struk toko ikan ("0,741 kg"); null untuk toko/produk lain. */
+    protected $appends = ['qty_label'];
+
+    public function getQtyLabelAttribute(): ?string
+    {
+        $snapshot = $this->product_snapshot;
+        if (! is_array($snapshot) || empty($snapshot['allows_decimal'])) {
+            return null;
+        }
+        if (! \App\Support\FishFeatures::enabledForCurrentUser()) {
+            return null;
+        }
+
+        return \App\Support\FishFeatures::qtyLabel((string) $this->quantity, $snapshot['unit'] ?? null);
+    }
+
     protected $casts = [
         'quantity' => 'decimal:4',
         'free_quantity' => 'decimal:4',
         'unit_price' => 'decimal:2',
+        'negotiated_unit_price' => 'decimal:2',
         'total_price' => 'decimal:2',
+        'target_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'unit_cost_snapshot' => 'decimal:6',

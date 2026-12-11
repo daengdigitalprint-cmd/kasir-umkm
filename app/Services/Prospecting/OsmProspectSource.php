@@ -62,6 +62,11 @@ class OsmProspectSource
             'aliases' => ['barber', 'pangkas', 'cukur', 'salon'],
             'tags' => ['shop' => ['hairdresser', 'beauty']],
         ],
+        'ikan' => [
+            'label' => 'Penjual ikan & seafood',
+            'aliases' => ['ikan', 'penjual ikan', 'seafood segar', 'hasil laut'],
+            'tags' => ['shop' => ['seafood', 'fishmonger']],
+        ],
         'laundry' => [
             'label' => 'Laundry',
             'aliases' => ['laundry', 'londri', 'binatu'],

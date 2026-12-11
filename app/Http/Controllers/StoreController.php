@@ -439,6 +439,7 @@ class StoreController extends Controller implements HasMiddleware
         $store->update($validated);
 
         if ($store->wasChanged('business_type')) {
+            \App\Support\FishFeatures::ensureDefaults($store);
             StoreDefaultProductCategories::ensureForStore($store);
         }
 

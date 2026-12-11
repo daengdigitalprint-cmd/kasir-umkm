@@ -183,7 +183,9 @@ export function buildThermalReceiptInnerHtml(
     const itemsHtml = rawItems
         .map((item, index) => {
             const name = escapeHtml(String(item.product_name ?? ''));
-            const qty = Number(item.quantity ?? 0);
+            // Toko ikan mengirim qty_label ("0,741 kg"); toko lain tetap angka biasa.
+            const qty =
+                typeof item.qty_label === 'string' && item.qty_label ? escapeHtml(item.qty_label) : Number(item.quantity ?? 0);
             const unit = formatCurrency(Number(item.unit_price ?? 0));
             const lineTot = formatCurrency(Number(item.total_price ?? 0));
             const freeQty = Number(item.free_quantity ?? 0);

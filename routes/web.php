@@ -415,6 +415,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('products.toggle-active');
         Route::post('products/sample-services', [App\Http\Controllers\ProductController::class, 'sampleServices'])
             ->name('products.sample-services');
+        Route::post('products/sample-fish', [App\Http\Controllers\ProductController::class, 'sampleFish'])
+            ->name('products.sample-fish');
     });
 
     Route::put('products/{product}/purchase-units', [App\Http\Controllers\ProductUnitController::class, 'update'])

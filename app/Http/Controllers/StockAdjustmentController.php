@@ -56,7 +56,7 @@ class StockAdjustmentController extends Controller
                 'status' => $request->input('status'),
                 'reason_code' => $request->input('reason_code'),
             ],
-            'reasonLabels' => StockAdjustment::reasonLabels(),
+            'reasonLabels' => StockAdjustment::reasonLabels($store, true),
             'statusLabels' => [
                 StockAdjustment::STATUS_DRAFT => 'Draft',
                 StockAdjustment::STATUS_PENDING_APPROVAL => 'Menunggu persetujuan',
@@ -96,8 +96,8 @@ class StockAdjustmentController extends Controller
             'products' => $products,
             'batchTrackingEnabled' => BatchTracking::enabled($store),
             'pharmacyFieldsEnabled' => PharmacyFeatures::enabled($store),
-            'reasonLabels' => StockAdjustment::manualReasonLabels(),
-            'reasonDirections' => collect(StockAdjustment::manualReasonLabels())
+            'reasonLabels' => StockAdjustment::manualReasonLabels($store),
+            'reasonDirections' => collect(StockAdjustment::manualReasonLabels($store))
                 ->map(fn ($label, $code) => StockAdjustment::directionFor((string) $code))
                 ->all(),
             // Koreksi dari staf (gudang, kasir) menunggu persetujuan peninjau sebelum stok berubah.
@@ -124,7 +124,7 @@ class StockAdjustmentController extends Controller
 
         StorePlanLimits::assertAdvancedRetail($store, 'Fitur penyesuaian stok tersedia mulai paket GrowUp.');
 
-        $reasons = array_keys(StockAdjustment::manualReasonLabels());
+        $reasons = array_keys(StockAdjustment::manualReasonLabels($store));
 
         $validated = $request->validate([
             'reason_code' => ['nullable', 'string', Rule::in($reasons)],

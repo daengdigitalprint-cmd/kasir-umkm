@@ -4,6 +4,7 @@ import {
     ArrowRight,
     Check,
     Croissant,
+    Fish,
     LoaderCircle,
     Pill,
     Scissors,
@@ -39,6 +40,7 @@ const businessTypeIcons: Record<string, Component> = {
     pharmacy: Pill,
     laundry: WashingMachine,
     barbershop: Scissors,
+    fish: Fish,
 };
 
 /** Tebak zona waktu Indonesia dari selisih jam perangkat (WIB/WITA/WIT). */

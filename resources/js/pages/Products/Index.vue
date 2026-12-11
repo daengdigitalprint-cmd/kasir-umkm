@@ -428,6 +428,11 @@ function submitImport() {
 const page = usePage();
 const barbershopEnabled = computed(() => Boolean((page.props as { barbershop_enabled?: boolean }).barbershop_enabled));
 const canViewCost = computed(() => Boolean((page.props as { abilities?: { view_cost?: boolean } }).abilities?.view_cost));
+const fishEnabled = computed(() => Boolean((page.props as { fish_enabled?: boolean }).fish_enabled));
+const sampleFishForm = useForm({});
+function addSampleFish() {
+    sampleFishForm.post('/products/sample-fish', { preserveScroll: true });
+}
 const sampleServicesForm = useForm({});
 function addSampleServices() {
     sampleServicesForm.post('/products/sample-services', { preserveScroll: true });
@@ -452,6 +457,17 @@ const selectClass =
                     <Loader2 v-if="sampleServicesForm.processing" class="h-4 w-4 animate-spin" />
                     <Sparkles v-else class="h-4 w-4" />
                     Tambah Layanan Contoh
+                </Button>
+                <Button
+                    v-if="fishEnabled"
+                    variant="outline"
+                    class="inline-flex items-center gap-2"
+                    :disabled="sampleFishForm.processing"
+                    @click="addSampleFish"
+                >
+                    <Loader2 v-if="sampleFishForm.processing" class="h-4 w-4 animate-spin" />
+                    <Sparkles v-else class="h-4 w-4" />
+                    Tambah Ikan Contoh
                 </Button>
                 <Button as="a" href="/products/create" class="inline-flex items-center gap-2 bg-primary text-white hover:bg-primary/90">
                     <Plus class="h-4 w-4" />

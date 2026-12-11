@@ -88,6 +88,9 @@ const props = withDefaults(
         barbers?: BarberOption[];
         barberUserId?: number | null;
         barberBreakdown?: BarberRow[];
+        /** Toko ikan: pendapatan jasa olah per jenis. */
+        fishEnabled?: boolean;
+        processingBreakdown?: Array<{ label: string; line_count: number; quantity: number; revenue: number }>;
         readonly?: boolean;
         /** Kasir perlu PIN persetujuan untuk void. */
         voidNeedsPin?: boolean;
@@ -100,6 +103,8 @@ const props = withDefaults(
         barbers: () => [],
         barberUserId: null,
         barberBreakdown: () => [],
+        fishEnabled: false,
+        processingBreakdown: () => [],
         readonly: false,
         voidNeedsPin: false,
         hasApprovalPin: false,
@@ -416,6 +421,44 @@ async function saveEditTransaction() {
                     <select v-if="!readonly && props.barbershopEnabled" v-model="filterBarber" class="h-10 rounded-xl border px-3 text-sm"><option value="">Semua teknisi</option><option v-for="b in (props.barbers ?? [])" :key="b.id" :value="String(b.id)">{{ b.name }}</option></select>
                     <Button type="button" class="rounded-xl" @click="applyFilter">Terapkan</Button>
                 </div>
+            </CardContent>
+        </Card>
+
+        <Card v-if="!readonly && props.fishEnabled && (props.processingBreakdown ?? []).length > 0" class="border border-slate-200 shadow-none mb-6">
+            <CardHeader>
+                <CardTitle class="flex items-center gap-2">
+                    <Store class="h-5 w-5 text-slate-600" />
+                    Pendapatan Jasa Olah
+                </CardTitle>
+                <CardDescription>Biaya bersihkan, potong, dan fillet yang ikut tertagih di periode ini (sudah termasuk di omzet)</CardDescription>
+            </CardHeader>
+            <CardContent class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b text-left text-slate-500">
+                            <th class="pb-3 pr-4 font-medium">Jasa</th>
+                            <th class="pb-3 pr-4 text-right font-medium">Dipakai</th>
+                            <th class="pb-3 pr-4 text-right font-medium">Berat diolah</th>
+                            <th class="pb-3 text-right font-medium">Pendapatan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="p in (props.processingBreakdown ?? [])" :key="p.label" class="border-b last:border-0">
+                            <td class="py-2.5 pr-4 font-medium text-slate-800">{{ p.label }}</td>
+                            <td class="py-2.5 pr-4 text-right">{{ p.line_count }}×</td>
+                            <td class="py-2.5 pr-4 text-right">{{ p.quantity.toLocaleString('id-ID', { maximumFractionDigits: 3 }) }}</td>
+                            <td class="py-2.5 text-right">Rp {{ formatCurrency(p.revenue) }}</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t-2 border-slate-200 font-semibold text-slate-700">
+                            <td class="pt-3 pr-4">Total</td>
+                            <td class="pt-3 pr-4 text-right">{{ (props.processingBreakdown ?? []).reduce((s, r) => s + r.line_count, 0) }}×</td>
+                            <td class="pt-3 pr-4"></td>
+                            <td class="pt-3 text-right">Rp {{ formatCurrency((props.processingBreakdown ?? []).reduce((s, r) => s + r.revenue, 0)) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
             </CardContent>
         </Card>
 

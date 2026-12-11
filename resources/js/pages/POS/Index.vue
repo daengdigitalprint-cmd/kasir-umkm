@@ -17,6 +17,7 @@ import { queueOfflineSale, setOfflineCashierId, useOfflineSync } from '@/composa
 import { useAllowsAdvancedRetail } from '@/composables/usePlanLimits';
 import { usePrinter, type PrinterRole } from '@/composables/usePrinter';
 import { useProductCache } from '@/composables/useProductCache';
+import WeighSheet, { type WeighSheetResult } from '@/components/pos/WeighSheet.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { imageUrlToEscPosRaster, printableDotsFor, receiptLinesToEscPos } from '@/lib/escPosEncode';
 import { printKitchenTicket } from '@/lib/kitchenTicketPrint';
@@ -320,6 +321,10 @@ interface CartItem {
     note?: string;
     /** Diskon manual per baris (Rupiah), dibatasi maksimal sebesar subtotal baris. */
     lineDiscount?: number;
+    /** Toko ikan: harga dasar per satuan hasil tawar (di bawah harga toko). */
+    negoPrice?: number | null;
+    /** Toko ikan: nominal yang diminta pembeli; berat mengikuti nominal ini. */
+    targetAmount?: number | null;
 }
 
 interface PreOrderHydrationLine {
@@ -358,6 +363,8 @@ interface Props {
     /** Bahan/komponen yang dipakai komponen menu, dikirim sekali lalu dipasangkan di klien. */
     saleComponents?: SaleConsumptionComponent[];
     popularProductIds: number[];
+    /** Toko ikan: status kesegaran per id produk ('today' = jual hari ini, 'expired' = lewat). */
+    freshness?: Record<string, 'today' | 'expired'>;
     /** F10: Pesanan Antar mandiri (kurir sendiri). */
     delivery?: { enabled: boolean; default_fee: number; /** Nama-nama kurir toko (tanpa akun). */ couriers: string[] };
     /** F8: produk pemicu → produk yang ditawarkan (kosong bila modul Saran Menu mati). */
@@ -383,6 +390,8 @@ interface Props {
         pos_show_barcode?: boolean;
         wholesale_enabled?: boolean;
         product_discount_enabled?: boolean;
+        /** Kasir timbang: hanya toko berjenis usaha ikan. */
+        fish_enabled?: boolean;
         online_sales_enabled?: boolean;
         online_price_enabled?: boolean;
         online_commission_gofood?: number;
@@ -403,6 +412,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
     popularProductIds: () => [],
+    freshness: () => ({}),
     categories: () => [],
     activeDiscounts: () => [],
     businessTypeLabel: 'Umum',
@@ -740,6 +750,7 @@ function anyOverlayOpen(): boolean {
     return (
         variantPickerOpen.value ||
         modifierPickerOpen.value ||
+        weighSheetProduct.value !== null ||
         showInvoicePopup.value ||
         openBillsDrawerOpen.value ||
         saveOrderDrawerOpen.value
@@ -1993,9 +2004,80 @@ function lineStock(product: Product, variant: ProductVariant | null): number {
     return stockNum(product);
 }
 
+/** Harga dasar baris: harga tawar (toko ikan) bila ada, selain itu harga toko. */
+function cartBasePrice(item: CartItem): number {
+    return item.negoPrice != null ? item.negoPrice : lineUnitPrice(item.product, item.variant);
+}
+
 function recalcLine(item: CartItem) {
-    const unit = lineUnitPrice(item.product, item.variant) + item.selectedModifiers.reduce((s, m) => s + m.price, 0);
+    const unit = cartBasePrice(item) + item.selectedModifiers.reduce((s, m) => s + m.price, 0);
+    if (item.targetAmount != null && unit > 0) {
+        // Jual senilai rupiah: total tetap, berat yang mengikuti harga.
+        item.quantity = Math.round((item.targetAmount / unit) * 10000) / 10000;
+        item.subtotal = item.targetAmount;
+        return;
+    }
     item.subtotal = Math.round(unit * item.quantity * 100) / 100;
+}
+
+// ── Kasir timbang (khusus toko ikan) ──
+const fishEnabled = computed(() => props.store?.fish_enabled === true);
+const weighSheetProduct = ref<Product | null>(null);
+const weighSheetVariant = ref<ProductVariant | null>(null);
+
+function confirmWeighSheet(result: WeighSheetResult) {
+    const product = weighSheetProduct.value;
+    if (!product) return;
+    const variant = weighSheetVariant.value;
+    const plain = result.negoPrice === null && result.targetAmount === null;
+    const mk = modifiersKey(result.modifiers);
+    // Baris polos yang sama digabung; baris tawar / senilai rupiah selalu berdiri sendiri.
+    const existing = plain
+        ? cart.value.find(
+              (item) =>
+                  item.product.id === product.id &&
+                  variantScopeKey(item.variant) === variantScopeKey(variant) &&
+                  modifiersKey(item.selectedModifiers) === mk &&
+                  (item.note ?? '') === '' &&
+                  item.negoPrice == null &&
+                  item.targetAmount == null,
+          )
+        : undefined;
+    if (existing) {
+        existing.quantity = roundCartQty(existing.quantity + result.quantity, product);
+        recalcLine(existing);
+    } else {
+        const item: CartItem = {
+            lineId: crypto.randomUUID(),
+            product,
+            variant,
+            quantity: roundCartQty(result.quantity, product),
+            subtotal: 0,
+            selectedModifiers: result.modifiers,
+            note: '',
+            negoPrice: result.negoPrice,
+            targetAmount: result.targetAmount,
+        };
+        recalcLine(item);
+        cart.value.push(item);
+    }
+    upsellTriggerId.value = product.id;
+    cancelWeighSheet();
+}
+
+function cancelWeighSheet() {
+    weighSheetProduct.value = null;
+    weighSheetVariant.value = null;
+}
+
+const fishQtyFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
+
+/** Lencana kesegaran di kartu produk (toko ikan); null bila produk masih segar / tidak dipantau. */
+function freshBadge(product: Product): { text: string; colorClass: string } | null {
+    const status = props.freshness?.[String(product.id)];
+    if (status === 'expired') return { text: 'Lewat', colorClass: 'border-red-200 bg-red-600 text-white' };
+    if (status === 'today') return { text: 'Jual hari ini', colorClass: 'border-amber-300 bg-amber-300 text-amber-950' };
+    return null;
 }
 
 function hydrateFromPreOrder(h: PreOrderHydration) {
@@ -2060,6 +2142,12 @@ watch(
 );
 
 function proceedToModifiersOrAdd(product: Product, variant: ProductVariant | null) {
+    // Toko ikan: produk timbangan membuka layar timbang (berat, senilai rupiah, tawar, jasa olah).
+    if (fishEnabled.value && product.allows_decimal && !product.is_bundle) {
+        weighSheetProduct.value = product;
+        weighSheetVariant.value = variant;
+        return;
+    }
     pendingVariantForModifier.value = variant;
     const opts = normalizedModifierOptions(product);
     if (opts.length === 0) {
@@ -2465,6 +2553,8 @@ const updateQuantity = (lineId: string, newQuantity: number) => {
             removeFromCart(lineId);
         } else if (p.allow_negative_stock || lteStock(rounded, stk, dec)) {
             item.quantity = dec ? rounded : Math.round(rounded);
+            // Berat diubah manual: baris tidak lagi dijual senilai rupiah.
+            item.targetAmount = null;
             recalcLine(item);
         }
     }
@@ -3046,6 +3136,8 @@ async function loadOpenBillToCart(bill: OpenBill) {
                 subtotal: 0,
                 selectedModifiers: hydrationModifiersForProduct(product, it.modifiers ?? []),
                 note: hydrationNote(it.modifiers),
+                negoPrice: it.negotiated_unit_price ?? null,
+                targetAmount: it.target_amount ?? null,
             };
             recalcLine(item);
             newCart.push(item);
@@ -3211,6 +3303,8 @@ function cartToHoldItems() {
         notes: it.note || null,
         product_name: it.product.name,
         variant_label: it.variant?.name ?? null,
+        negotiated_unit_price: it.negoPrice ?? null,
+        target_amount: it.targetAmount ?? null,
     }));
 }
 
@@ -3437,6 +3531,8 @@ const processPayment = async () => {
             notes: item.note || null,
             product_name: item.product.name,
             variant_name: item.variant?.name ?? null,
+            negotiated_unit_price: item.negoPrice ?? null,
+            target_amount: item.targetAmount ?? null,
         })),
         ...buildPaymentFields(),
         total_amount: totalAmount.value,
@@ -4666,6 +4762,13 @@ const sendWhatsAppInvoice = () => {
                                                     <Badge v-else :class="stockInfo(product).colorClass" class="mt-0.5 border text-xs">
                                                         {{ stockInfo(product).text }}
                                                     </Badge>
+                                                    <Badge
+                                                        v-if="freshBadge(product)"
+                                                        :class="freshBadge(product)!.colorClass"
+                                                        class="mt-0.5 ml-1 border text-xs"
+                                                    >
+                                                        {{ freshBadge(product)!.text }}
+                                                    </Badge>
                                                 </div>
 
                                                 <Button
@@ -4682,8 +4785,15 @@ const sendWhatsAppInvoice = () => {
                                             <!-- Desktop Grid View -->
                                             <div class="hidden md:block">
                                                 <div
-                                                    class="mb-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-gray-100"
+                                                    class="relative mb-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-gray-100"
                                                 >
+                                                    <Badge
+                                                        v-if="freshBadge(product)"
+                                                        :class="freshBadge(product)!.colorClass"
+                                                        class="absolute top-1.5 left-1.5 z-10 border px-1.5 py-0 text-[10px] shadow-sm"
+                                                    >
+                                                        {{ freshBadge(product)!.text }}
+                                                    </Badge>
                                                     <div v-if="hasProductImage(product.image_url)" class="h-full w-full">
                                                         <img
                                                             :src="product.image_url"
@@ -4916,11 +5026,10 @@ const sendWhatsAppInvoice = () => {
                                         <div class="mt-1 flex items-center justify-between gap-2">
                                             <p class="text-sm font-bold text-gray-900 tabular-nums">
                                                 {{
-                                                    formatCurrency(
-                                                        lineUnitPrice(item.product, item.variant) +
-                                                            item.selectedModifiers.reduce((s, m) => s + m.price, 0),
-                                                    )
-                                                }}
+                                                    formatCurrency(cartBasePrice(item) + item.selectedModifiers.reduce((s, m) => s + m.price, 0))
+                                                }}<span v-if="fishEnabled && item.product.allows_decimal" class="text-[11px] font-normal text-gray-500"
+                                                    >/{{ item.product.unit || 'kg' }}</span
+                                                >
                                             </p>
                                             <!-- Kontrol Qty: - | angka | + -->
                                             <div class="flex shrink-0 items-center gap-1">
@@ -4934,7 +5043,10 @@ const sendWhatsAppInvoice = () => {
                                                 </Button>
 
                                                 <span class="min-w-[1.5rem] text-center text-sm font-bold text-gray-900 tabular-nums">
-                                                    {{ formatCartQty(item.quantity, item.product) }}
+                                                    <template v-if="fishEnabled && item.product.allows_decimal"
+                                                        >{{ fishQtyFormatter.format(item.quantity) }} {{ item.product.unit || 'kg' }}</template
+                                                    >
+                                                    <template v-else>{{ formatCartQty(item.quantity, item.product) }}</template>
                                                 </span>
 
                                                 <Button
@@ -6116,6 +6228,21 @@ const sendWhatsAppInvoice = () => {
                     </div>
                 </div>
             </Teleport>
+
+            <!-- Layar timbang (khusus toko ikan) -->
+            <WeighSheet
+                v-if="weighSheetProduct"
+                :key="`${weighSheetProduct.id}:${weighSheetVariant?.id ?? ''}`"
+                :name="weighSheetVariant ? `${weighSheetProduct.name} — ${weighSheetVariant.name}` : weighSheetProduct.name"
+                :image="hasProductImage(weighSheetProduct.image_url) ? weighSheetProduct.image_url : null"
+                :unit="weighSheetProduct.unit || 'kg'"
+                :base-price="lineUnitPrice(weighSheetProduct, weighSheetVariant)"
+                :stock="lineStock(weighSheetProduct, weighSheetVariant)"
+                :ignore-stock="!!weighSheetProduct.allow_negative_stock || !!weighSheetProduct.unlimited_stock"
+                :sections="modifierPickerSections(weighSheetProduct)"
+                @confirm="confirmWeighSheet"
+                @cancel="cancelWeighSheet"
+            />
 
             <!-- Pilih modifier produk F&B -->
             <Teleport to="body">

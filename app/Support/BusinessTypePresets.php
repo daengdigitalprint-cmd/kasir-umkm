@@ -15,6 +15,7 @@ class BusinessTypePresets
         'pharmacy' => 'Apotek / Kesehatan',
         'laundry' => 'Laundry / Cuci',
         'barbershop' => 'Barbershop / Salon',
+        'fish' => 'Penjual Ikan / Seafood',
     ];
 
     /**
@@ -46,6 +47,10 @@ class BusinessTypePresets
             'barbershop' => [
                 'categories' => ['Layanan Potong', 'Prewash & Styling', 'Perawatan Rambut', 'Paket', 'Produk Retail', 'Lainnya'],
                 'units' => ['jasa', 'paket', 'pcs', 'botol'],
+            ],
+            'fish' => [
+                'categories' => ['Ikan Air Tawar', 'Ikan Laut', 'Udang & Kerang', 'Cumi & Sotong', 'Olahan & Frozen', 'Bumbu', 'Lainnya'],
+                'units' => ['kg', 'gram', 'ekor', 'pack', 'ikat', 'bungkus'],
             ],
             default => [
                 'categories' => ['Umum', 'Lainnya'],

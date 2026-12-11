@@ -93,6 +93,8 @@ interface Props {
     wholesaleEnabled?: boolean;
     onlinePricesEnabled?: boolean;
     fnbModifierEnabled?: boolean;
+    /** Toko ikan: tampilkan kolom umur jual. */
+    fishEnabled?: boolean;
     modifierGroups?: OptionGroup[];
     pharmacyFieldsEnabled?: boolean;
     barbershopEnabled?: boolean;
@@ -151,6 +153,7 @@ const props = withDefaults(defineProps<Props>(), {
     stockLockedToAdjustment: false,
     batches: () => [],
     fnbModifierEnabled: false,
+    fishEnabled: false,
     modifierGroups: () => [],
     pharmacyFieldsEnabled: false,
     barbershopEnabled: false,
@@ -168,7 +171,8 @@ const { product, store } = props;
 
 const allowsAdvancedRetail = useAllowsAdvancedRetail();
 const canEditAdvancedFields = computed(() => allowsAdvancedRetail.value);
-const showDecimalBlock = computed(() => allowsAdvancedRetail.value || !!props.product.allows_decimal);
+// Toko ikan: pilihan timbangan tersedia di semua paket.
+const showDecimalBlock = computed(() => allowsAdvancedRetail.value || props.fishEnabled || !!props.product.allows_decimal);
 const showVariantBlock = computed(() => allowsAdvancedRetail.value || !!props.product.has_variants);
 const showBundleBlock = computed(() => allowsAdvancedRetail.value || !!props.product.is_bundle);
 const showConsumptionBlock = computed(() =>
@@ -263,6 +267,7 @@ const form = useForm({
         typeof product.min_stock_level === 'string'
             ? parseFloat(product.min_stock_level)
             : (product.min_stock_level ?? 0),
+    fresh_days: ((product as { fresh_days?: number | null }).fresh_days ?? '') as number | string,
     product_category_id: product.product_category_id ?? '',
     brand: product.brand ?? '',
     unit: product.unit ?? 'pcs',
@@ -1034,6 +1039,7 @@ const submit = () => {
         formData.append('cost_price', String(normalizedData.cost_price || 0));
         formData.append('stock_quantity', String(normalizedData.stock_quantity || 0));
         formData.append('min_stock_level', String(normalizedData.min_stock_level || 0));
+        if (props.fishEnabled) formData.append('fresh_days', String(form.fresh_days ?? ''));
         formData.append(
             'product_category_id',
             normalizedData.product_category_id === '' || normalizedData.product_category_id === null
@@ -1467,6 +1473,15 @@ const submit = () => {
                                 </div>
                             </div>
 <template v-if="stockMode === 'track' && !form.is_bundle">
+                            <div v-if="fishEnabled" class="space-y-2">
+                                <Label for="fresh_days">Layak jual (hari) <span class="font-normal text-slate-400">(opsional)</span></Label>
+                                <Input id="fresh_days" v-model="form.fresh_days" type="number" min="1" max="365" step="1" placeholder="Mis. 2" />
+                                <p class="text-xs text-muted-foreground">
+                                    Dihitung dari stok masuk terakhir. Isi 2 = hari masuk dan besoknya; di hari terakhir kasir menampilkan
+                                    "Jual hari ini", sesudahnya "Lewat".
+                                </p>
+                            </div>
+
                             <div class="space-y-2">
                                 <Label for="min_stock_level">Stok minimum <span class="font-normal text-slate-400">(opsional)</span></Label>
                                 <Input
@@ -1883,7 +1898,7 @@ const submit = () => {
                                         type="checkbox"
                                         id="allows_decimal"
                                         v-model="form.allows_decimal"
-                                        :disabled="!canEditAdvancedFields"
+                                        :disabled="!canEditAdvancedFields && !fishEnabled"
                                         @change="(e) => form.allows_decimal = e.target.checked"
                                         class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary disabled:opacity-50"
                                     />

@@ -172,6 +172,7 @@ class HandleInertiaRequests extends Middleware
             'pharmacy_enabled' => $activeStore ? PharmacyFeatures::enabled($activeStore) : false,
             'laundry_enabled' => $activeStore ? LaundryFeatures::enabled($activeStore) : false,
             'barbershop_enabled' => $activeStore ? BarbershopFeatures::enabled($activeStore) : false,
+            'fish_enabled' => \App\Support\FishFeatures::enabled($activeStore),
             'attendance_enabled' => $activeStore ? AttendanceSettings::enabled($activeStore) : false,
             'attendance_settings' => $activeStore ? AttendanceSettings::forFrontend($activeStore) : null,
             'payroll_enabled' => $activeStore ? AttendancePayrollAddOnService::isPurchased($activeStore) : false,

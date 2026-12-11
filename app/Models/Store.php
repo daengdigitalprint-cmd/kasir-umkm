@@ -119,6 +119,7 @@ class Store extends Model
 
         static::created(function (Store $store) {
             StoreDefaultProductCategories::ensureForStore($store);
+            \App\Support\FishFeatures::ensureDefaults($store);
             ChartOfAccountsBootstrap::ensureForStore($store);
 
             // Owner grup usaha otomatis mendapat akses ke outlet baru

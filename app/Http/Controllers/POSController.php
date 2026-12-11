@@ -28,6 +28,7 @@ use App\Support\BarbershopFeatures;
 use App\Support\BatchTracking;
 use App\Support\BusinessTypePresets;
 use App\Support\DeliveryFeatures;
+use App\Support\FishFeatures;
 use App\Support\FnBFeatures;
 use App\Support\InventoryCosting;
 use App\Support\InventoryType;
@@ -254,6 +255,8 @@ class POSController extends Controller
             'upsellMap' => \App\Support\UpsellSuggestions::map($store),
             'saleComponents' => $saleComponents,
             'popularProductIds' => $popularProductIds,
+            // Toko ikan: produk yang harus habis hari ini / sudah lewat umur jual (kosong untuk toko lain).
+            'freshness' => (object) collect(FishFeatures::freshness($store))->map(fn (array $f) => $f['status'])->all(),
             'categories' => ProductCategory::where('store_id', $store->id)
                 ->whereHas('products', function ($q) {
                     $q->where('is_active', true)
@@ -295,6 +298,8 @@ class POSController extends Controller
                 'pos_show_barcode' => (bool) ($store->settings['pos_show_barcode'] ?? false),
                 'wholesale_enabled' => (bool) ($store->settings['wholesale_enabled'] ?? false),
                 'product_discount_enabled' => ProductDiscountFeatures::enabled($store),
+                // Kasir timbang: hanya toko berjenis usaha ikan.
+                'fish_enabled' => FishFeatures::enabled($store),
                 'online_sales_enabled' => (bool) ($store->settings['online_sales_enabled'] ?? false),
                 'online_price_enabled' => OnlinePrices::enabled($store),
                 'online_commission_gofood' => (float) ($store->settings['online_commission_gofood'] ?? 20),
@@ -487,6 +492,9 @@ class POSController extends Controller
                 'items.*.modifiers.*.key' => 'required|string|max:64',
                 'items.*.notes' => 'nullable|string|max:150',
                 'items.*.line_discount' => 'nullable|numeric|min:0',
+                // Kasir timbang (toko ikan): harga tawar per satuan & jual senilai rupiah.
+                'items.*.negotiated_unit_price' => 'nullable|numeric|min:0',
+                'items.*.target_amount' => 'nullable|numeric|min:0',
                 // PIN owner/supervisor bila kasir memberi diskon manual di atas batas.
                 'approval_pin' => 'nullable|string|max:12',
                 'payment_method' => 'required|in:cash,card,ewallet,transfer,other,credit',
@@ -812,8 +820,18 @@ class POSController extends Controller
                     ?? ($variant
                         ? $this->resolveLinePrice($variant->wholesale_price ?? $product->wholesale_price, $variant->effectiveUnitPrice(), $customerType)
                         : $this->resolveLinePrice($product->wholesale_price, (float) $product->price, $customerType));
-                $unitPrice = round($baseUnit + $modifierUnitSum, 2);
-                $lineTotal = round($unitPrice * (float) $qty, 2);
+                // Toko ikan: harga tawar & jual senilai rupiah. Toko lain: hitungan biasa.
+                try {
+                    $weigh = FishFeatures::priceLine($store, $product, $item, (float) $baseUnit, $modifierUnitSum, $qty);
+                } catch (\InvalidArgumentException $e) {
+                    throw new \Exception($e->getMessage());
+                }
+                $unitPrice = $weigh['unit_price'];
+                $lineTotal = $weigh['line_total'];
+                // Tawar di atas batas diskon kasir perlu PIN persetujuan, sama seperti diskon manual.
+                if ($cashierDiscountLimit !== null && $weigh['negotiated_percent'] > $cashierDiscountLimit) {
+                    $needsDiscountApproval = true;
+                }
                 // Diskon manual per baris dari kasir, dibatasi maksimal sebesar nilai baris.
                 // Diabaikan bila modul Diskon per Produk dinonaktifkan di pengaturan toko.
                 $lineDiscount = $productDiscountEnabled
@@ -837,6 +855,8 @@ class POSController extends Controller
                     'line_total' => $lineTotal,
                     'line_discount' => $lineDiscount,
                     'unit_price' => $unitPrice,
+                    'negotiated_unit_price' => $weigh['negotiated_unit_price'],
+                    'target_amount' => $weigh['target_amount'],
                     'modifiers' => $modifiers,
                 ];
             }
@@ -1252,7 +1272,9 @@ class POSController extends Controller
                     'quantity' => $qty,
                     'free_quantity' => $freeQty,
                     'unit_price' => $line['unit_price'],
+                    'negotiated_unit_price' => $line['negotiated_unit_price'] ?? null,
                     'total_price' => $line['line_total'],
+                    'target_amount' => $line['target_amount'] ?? null,
                     'discount_amount' => $itemDiscount,
                     'product_snapshot' => $product->toArray(),
                     'modifiers' => $line['modifiers'] !== [] ? $line['modifiers'] : null,
@@ -1469,6 +1491,9 @@ class POSController extends Controller
                 'items.*.unit_price' => 'nullable|numeric|min:0',
                 'items.*.modifiers' => 'nullable|array',
                 'items.*.notes' => 'nullable|string|max:150',
+                // Kasir timbang (toko ikan): harga tawar per satuan & jual senilai rupiah.
+                'items.*.negotiated_unit_price' => 'nullable|numeric|min:0',
+                'items.*.target_amount' => 'nullable|numeric|min:0',
                 'order_type' => 'nullable|in:dine_in,takeaway,delivery',
                 'table_reference' => 'nullable|string|max:64',
                 'customer_name' => 'nullable|string|max:255',
@@ -1605,6 +1630,10 @@ class POSController extends Controller
     {
         $cartLines = [];
         $subtotal = 0.0;
+        $holdUser = auth()->user();
+        $cashierDiscountLimit = (! $holdUser || $holdUser->canAccessBackOffice())
+            ? null
+            : \App\Support\CashDrawerSettings::cashierDiscountLimit($store);
 
         foreach ($items as $item) {
             $product = Product::query()
@@ -1644,8 +1673,17 @@ class POSController extends Controller
             $baseUnit = $variant
                 ? $this->resolveLinePrice($variant->wholesale_price ?? $product->wholesale_price, $variant->effectiveUnitPrice(), $customerType)
                 : $this->resolveLinePrice($product->wholesale_price, (float) $product->price, $customerType);
-            $unitPrice = round($baseUnit + $modifierUnitSum, 2);
-            $lineTotal = round($unitPrice * (float) $qty, 2);
+            try {
+                $weigh = FishFeatures::priceLine($store, $product, $item, (float) $baseUnit, $modifierUnitSum, $qty);
+            } catch (\InvalidArgumentException $e) {
+                throw new \Exception($e->getMessage());
+            }
+            // Open bill tidak punya langkah PIN: tawar di atas batas kasir hanya lewat pembayaran langsung.
+            if ($cashierDiscountLimit !== null && $weigh['negotiated_percent'] > $cashierDiscountLimit) {
+                throw new \Exception("Tawar {$product->name} di atas batas {$cashierDiscountLimit}% perlu persetujuan. Bayar langsung dari kasir, tanpa disimpan sebagai open bill.");
+            }
+            $unitPrice = $weigh['unit_price'];
+            $lineTotal = $weigh['line_total'];
             $subtotal += $lineTotal;
 
             $cartLines[] = [
@@ -1654,6 +1692,8 @@ class POSController extends Controller
                 'quantity' => $qty,
                 'line_total' => $lineTotal,
                 'unit_price' => $unitPrice,
+                'negotiated_unit_price' => $weigh['negotiated_unit_price'],
+                'target_amount' => $weigh['target_amount'],
                 'modifiers' => $modifiers,
             ];
         }
@@ -1677,7 +1717,9 @@ class POSController extends Controller
                 'quantity' => $line['quantity'],
                 'free_quantity' => '0.0000',
                 'unit_price' => $line['unit_price'],
+                'negotiated_unit_price' => $line['negotiated_unit_price'] ?? null,
                 'total_price' => $line['line_total'],
+                'target_amount' => $line['target_amount'] ?? null,
                 'discount_amount' => 0,
                 'product_snapshot' => $line['product']->toArray(),
                 'modifiers' => $line['modifiers'] !== [] ? $line['modifiers'] : null,
@@ -1857,6 +1899,8 @@ class POSController extends Controller
                     'quantity' => (float) $i->quantity,
                     'unit_price' => (float) $i->unit_price,
                     'total_price' => (float) $i->total_price,
+                    'negotiated_unit_price' => $i->negotiated_unit_price !== null ? (float) $i->negotiated_unit_price : null,
+                    'target_amount' => $i->target_amount !== null ? (float) $i->target_amount : null,
                     'modifiers' => $i->modifiers ?? [],
                 ]),
             ],
@@ -1906,6 +1950,9 @@ class POSController extends Controller
                 'items.*.modifiers' => 'nullable|array',
                 'items.*.notes' => 'nullable|string|max:150',
                 'items.*.line_discount' => 'nullable|numeric|min:0',
+                // Kasir timbang (toko ikan): harga tawar per satuan & jual senilai rupiah.
+                'items.*.negotiated_unit_price' => 'nullable|numeric|min:0',
+                'items.*.target_amount' => 'nullable|numeric|min:0',
                 'loyalty_voucher_code' => 'nullable|string|max:40',
                 'approval_pin' => 'nullable|string|max:20',
                 'payments' => 'nullable|array|max:5',

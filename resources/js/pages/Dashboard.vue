@@ -11,6 +11,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 // import { logout } from '@/routes';
 // import reports from '@/routes/reports';
 import DashboardExpiringBatchesCard from '@/components/dashboard/DashboardExpiringBatchesCard.vue';
+import DashboardFreshnessCard from '@/components/dashboard/DashboardFreshnessCard.vue';
 import DashboardLowStockCard from '@/components/dashboard/DashboardLowStockCard.vue';
 import DashboardPeakHours from '@/components/dashboard/DashboardPeakHours.vue';
 import DashboardTopProducts from '@/components/dashboard/DashboardTopProducts.vue';
@@ -119,6 +120,8 @@ interface Props {
         min_stock_level: number;
     }>;
     lowStockCount?: number;
+    /** Toko ikan: produk yang harus habis hari ini / lewat umur jual. */
+    freshnessAlerts?: InstanceType<typeof DashboardFreshnessCard>['$props']['items'];
     expiringBatches?: Array<{
         id: number;
         product_id: number;
@@ -1079,6 +1082,8 @@ const daysUntilExpiry = (dateString: string) => {
 
                     <!-- Sidebar: Stok Rendah + Batch ED -->
                     <div class="space-y-8">
+                        <DashboardFreshnessCard :items="freshnessAlerts" />
+
                         <DashboardLowStockCard :products="lowStockProducts" :low-stock-count="lowStockCount" />
 
                         <DashboardExpiringBatchesCard :batches="expiringBatches" :batch-expiry-warn-days="batch_expiry_warn_days" />
@@ -1173,6 +1178,8 @@ const daysUntilExpiry = (dateString: string) => {
                     <!-- Low Stock & Expiring Batches -->
                     <div class="space-y-8">
                         <DashboardTopProducts :data="topProducts ?? []" />
+
+                        <DashboardFreshnessCard :items="freshnessAlerts" />
 
                         <DashboardLowStockCard :products="lowStockProducts" :low-stock-count="lowStockCount" />
 

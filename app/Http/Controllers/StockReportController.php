@@ -104,7 +104,7 @@ class StockReportController extends Controller
                 'reason_code' => $validated['reason_code'] ?? null,
                 'type' => $validated['type'] ?? null,
             ],
-            'reasonLabels' => StockAdjustment::reasonLabels(),
+            'reasonLabels' => StockAdjustment::reasonLabels($store, true),
         ]);
     }
 

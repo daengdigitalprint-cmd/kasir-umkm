@@ -555,6 +555,7 @@ class StoreSettingsController extends Controller
 
         if ($store->wasChanged('business_type')) {
             StoreDefaultProductCategories::ensureForStore($store);
+            \App\Support\FishFeatures::ensureDefaults($store);
         }
 
         // Logging perubahan modul ke module_activity_logs

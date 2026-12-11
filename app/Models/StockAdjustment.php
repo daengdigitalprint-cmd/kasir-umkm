@@ -31,6 +31,9 @@ class StockAdjustment extends Model
 
     public const REASON_EXPIRED = 'expired';
 
+    /** Susut / busuk barang segar (hanya ditawarkan di toko ikan). */
+    public const REASON_SPOILAGE = 'spoilage';
+
     public const REASON_LOST = 'lost';
 
     public const REASON_FOUND = 'found';
@@ -221,11 +224,28 @@ class StockAdjustment extends Model
         };
     }
 
+    /**
+     * Daftar alasan untuk pilihan/saringan. "Susut atau busuk" hanya muncul bila toko berjenis
+     * usaha ikan; tanpa toko, daftar lengkap dikembalikan (dipakai untuk membaca label).
+     *
+     * @return array<string, string>
+     */
+    public static function reasonLabels(?Store $store = null, bool $forStore = false): array
+    {
+        $labels = self::allReasonLabels();
+        if ($forStore && ! \App\Support\FishFeatures::enabled($store)) {
+            unset($labels[self::REASON_SPOILAGE]);
+        }
+
+        return $labels;
+    }
+
     /** @return array<string, string> */
-    public static function reasonLabels(): array
+    private static function allReasonLabels(): array
     {
         return [
             self::REASON_DAMAGE => 'Rusak atau pecah',
+            self::REASON_SPOILAGE => 'Susut atau busuk',
             self::REASON_EXPIRED => 'Kedaluwarsa',
             self::REASON_LOST => 'Hilang atau selisih',
             self::REASON_FOUND => 'Ditemukan',
@@ -238,9 +258,9 @@ class StockAdjustment extends Model
     }
 
     /** Alasan yang bisa dipilih di form penyesuaian (opname & pecah kemasan punya menu sendiri). */
-    public static function manualReasonLabels(): array
+    public static function manualReasonLabels(?Store $store = null): array
     {
-        $labels = self::reasonLabels();
+        $labels = self::reasonLabels($store, true);
         unset($labels[self::REASON_OPNAME], $labels[self::REASON_REPACK]);
 
         return $labels;

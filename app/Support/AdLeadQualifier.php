@@ -31,6 +31,7 @@ final class AdLeadQualifier
         'pharmacy' => 'Apotek',
         'laundry' => 'Laundry',
         'barbershop' => 'Barbershop / salon',
+        'fish' => 'Penjual ikan / seafood',
         'general' => 'Usaha lainnya',
     ];
 

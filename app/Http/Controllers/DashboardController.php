@@ -169,6 +169,7 @@ class DashboardController extends Controller
             'lowStockProducts' => $lowStockProducts,
             'lowStockCount' => $lowStockCount,
             'expiringBatches' => $expiringBatches,
+            'freshnessAlerts' => array_values(\App\Support\FishFeatures::freshness($store)),
             'batch_expiry_warn_days' => $batchExpiryWarnDays,
             'pendingPayment' => $pendingPayment,
             'weeklyTrend' => $insights['weekly_trend'],

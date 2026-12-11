@@ -195,7 +195,8 @@ export function buildReceiptPlainLinesFromPosResponse(
             const lab = String(m.label ?? '');
             lines.push(`${pad}+ ${lab} (+${formatCurrencyId(Number(m.price ?? 0))})`);
         }
-        const qty = Number(item.quantity ?? 0);
+        // Toko ikan mengirim qty_label ("0,741 kg"); toko lain tetap angka biasa.
+        const qty = typeof item.qty_label === 'string' && item.qty_label ? item.qty_label : Number(item.quantity ?? 0);
         const unit = formatCurrencyId(Number(item.unit_price ?? 0));
         const lt = formatCurrencyId(Number(item.total_price ?? 0));
         lines.push(rowLR(`${pad}${qty} x ${unit}`, lt, w));
@@ -440,6 +441,7 @@ export function buildReceiptPlainLinesFromInvoicePage(
     items: Array<{
         product_name: string;
         quantity: number;
+        qty_label?: string | null;
         unit_price: number;
         total_price: number;
         modifiers?: Array<{ label?: string; price?: number }> | null;
@@ -501,7 +503,7 @@ export function buildReceiptPlainLinesFromInvoicePage(
         }
         lines.push(
             rowLR(
-                `${pad}${item.quantity} x ${formatCurrencyId(item.unit_price)}`,
+                `${pad}${item.qty_label || item.quantity} x ${formatCurrencyId(item.unit_price)}`,
                 formatCurrencyId(item.total_price),
                 w,
             ),

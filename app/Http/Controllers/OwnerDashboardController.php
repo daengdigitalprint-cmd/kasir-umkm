@@ -36,6 +36,8 @@ class OwnerDashboardController extends Controller
         return Inertia::render('Owner/Dashboard', [
             'stores' => $salesStores->values(),
             'chartData' => $chartData,
+            // Toko ikan (toko aktif): produk yang harus habis hari ini / lewat umur jual.
+            'freshnessAlerts' => array_values(\App\Support\FishFeatures::freshness($user->store)),
             // Ringkasan SDM lintas outlet (hanya outlet dengan modul absensi aktif).
             'hr' => app(HrOverviewService::class)->forStores(
                 Store::query()->whereIn('id', $stores->pluck('id'))->where('is_active', true)->with('organization')->orderBy('name')->get()
