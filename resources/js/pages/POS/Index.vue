@@ -702,9 +702,14 @@ function resolveInputEl(candidate: unknown): HTMLInputElement | null {
     return null;
 }
 
-/** Layar sentuh (tablet/HP): fokus ke kolom isian memunculkan keyboard layar. */
+/**
+ * Perangkat berlayar sentuh (tablet/HP, juga laptop/PC kasir layar sentuh): fokus ke kolom isian
+ * memunculkan keyboard layar. Sengaja tidak memakai `(pointer: coarse)` saja: tablet yang
+ * disambungkan mouse/keyboard melaporkan penunjuk utama "fine" padahal keyboard layarnya tetap muncul.
+ */
 function isTouchScreen(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+    if (typeof window === 'undefined') return false;
+    return (navigator.maxTouchPoints ?? 0) > 0 || window.matchMedia?.('(any-pointer: coarse)').matches === true;
 }
 
 /**
@@ -722,8 +727,9 @@ function focusSearchInput(selectAll = false, force = false) {
 }
 
 /**
- * Di layar sentuh kolom nominal tidak difokuskan: nominal diisi lewat numpad di layar,
- * jadi keyboard tablet/HP tidak perlu muncul dan menutupi numpad.
+ * Di layar sentuh kolom nominal tidak difokuskan dan dibuat readonly: nominal diisi lewat numpad
+ * di layar, jadi keyboard tablet/HP tidak muncul dan menutupi numpad. Keyboard fisik tetap bisa
+ * dipakai lewat `handleCashKey`.
  */
 function focusCashInput() {
     if (isTouchScreen()) return;
@@ -787,6 +793,14 @@ function onPosKeydown(event: KeyboardEvent) {
                 focusSearchInput(false, true);
             }
             return;
+    }
+
+    // Langkah tunai: angka & Backspace dari keyboard fisik mengisi nominal tanpa perlu fokus ke
+    // kolomnya (di layar sentuh kolom itu readonly supaya keyboard layar tidak muncul).
+    if (checkoutOpen.value && paymentStep.value === 'pay' && !anyOverlayOpen()) {
+        const cashEl = resolveInputEl(cashInputRef.value);
+        const onReadonlyCash = cashEl !== null && event.target === cashEl && cashEl.readOnly;
+        if ((onReadonlyCash || !isTypingTarget(event.target)) && handleCashKey(event)) return;
     }
 
     // Sisanya hanya saat kasir tidak sedang mengetik di kolom isian.
@@ -1123,6 +1137,7 @@ function confirmPaymentMethod() {
         if (!amountPaid.value || amountPaid.value <= 0) {
             amountPaid.value = cashDue.value;
         }
+        cashKeyReplaces.value = true;
         focusCashInput();
         return;
     }
@@ -2901,11 +2916,37 @@ const applyCashSuggestion = (nominal: number) => {
 const MAX_CASH_DIGITS = 12;
 
 const numpadInput = (digit: string): void => {
+    cashKeyReplaces.value = false;
     const current = String(Math.round(amountPaid.value || 0));
     const next = current === '0' ? digit : current + digit;
     if (next.length > MAX_CASH_DIGITS) return;
     amountPaid.value = Number(next);
 };
+
+/**
+ * Ketikan keyboard fisik di langkah tunai saat kolom nominal tidak bisa diketik langsung.
+ * Angka pertama mengganti nominal pas yang terisi otomatis (setara "pilih semua" di kolom
+ * yang terfokus); angka berikutnya menambah di belakang. Mengembalikan true bila tombol ditangani.
+ */
+const cashKeyReplaces = ref(false);
+function handleCashKey(event: KeyboardEvent): boolean {
+    if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        if (cashKeyReplaces.value) {
+            cashKeyReplaces.value = false;
+            amountPaid.value = Number(event.key);
+        } else {
+            numpadInput(event.key);
+        }
+        return true;
+    }
+    if (event.key === 'Backspace') {
+        event.preventDefault();
+        numpadBackspace();
+        return true;
+    }
+    return false;
+}
 
 /** Tampilan kolom tunai: diformat saat tidak diketik, angka mentah saat diketik. */
 const cashInputTyping = ref(false);
@@ -2937,6 +2978,7 @@ function submitFromCashInput() {
 }
 
 const numpadBackspace = (): void => {
+    cashKeyReplaces.value = false;
     const current = String(Math.round(amountPaid.value || 0));
     const next = current.length > 1 ? current.slice(0, -1) : '0';
     amountPaid.value = Number(next);
@@ -5981,6 +6023,7 @@ const sendWhatsAppInvoice = () => {
                                                         ref="cashInputRef"
                                                         type="text"
                                                         :inputmode="isTouchScreen() ? 'none' : 'numeric'"
+                                                        :readonly="isTouchScreen()"
                                                         autocomplete="off"
                                                         :value="cashInputDisplay"
                                                         @input="onCashInput($event.target as HTMLInputElement)"
