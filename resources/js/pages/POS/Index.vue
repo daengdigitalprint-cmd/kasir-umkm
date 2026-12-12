@@ -684,10 +684,11 @@ function flushSearchDebounce() {
     searchQueryDebounced.value = searchQuery.value;
 }
 
-// ─── Fokus otomatis ────────────────────────────────────────────────────────
-// Kasir bekerja cepat dan sebagian besar tanpa mouse: kolom cari harus siap
-// diketik begitu halaman terbuka dan setiap kali satu transaksi selesai, dan
-// kolom nominal tunai harus siap diketik begitu langkah pembayaran terbuka.
+// ─── Fokus kolom isian ─────────────────────────────────────────────────────
+// Kolom cari TIDAK difokuskan otomatis (saat halaman terbuka maupun setelah
+// transaksi selesai); kasir memfokuskannya sendiri lewat klik atau F2. Scanner
+// barcode tetap jalan tanpa fokus karena ditangkap BarcodeScanner mode keyboard.
+// Kolom nominal tunai tetap siap diketik begitu langkah pembayaran terbuka.
 const searchInputRef = ref<unknown>(null);
 const cashInputRef = ref<unknown>(null);
 
@@ -707,8 +708,8 @@ function isTouchScreen(): boolean {
 }
 
 /**
- * `force` dipakai pintasan keyboard fisik (F2/Esc). Tanpa itu, fokus otomatis dilewati di
- * layar sentuh supaya keyboard layar tidak muncul sendiri saat POS dibuka atau transaksi selesai.
+ * Hanya dipanggil dari pintasan keyboard fisik (F2/Esc) dengan `force`. Tanpa `force`,
+ * layar sentuh dilewati supaya keyboard layar tidak muncul sendiri.
  */
 function focusSearchInput(selectAll = false, force = false) {
     if (!force && isTouchScreen()) return;
@@ -817,7 +818,6 @@ function onPosKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
     window.addEventListener('keydown', onPosKeydown);
-    focusSearchInput();
 });
 
 onUnmounted(() => {
@@ -2979,7 +2979,6 @@ function resetCartState() {
     // Transaksi berikutnya memakai kunci idempotensi baru.
     posIdempotencyKey.value = null;
     resetCreditMode();
-    focusSearchInput();
 }
 
 /** Update saldo shift secara lokal (optimistic) agar UI langsung terasa. */
