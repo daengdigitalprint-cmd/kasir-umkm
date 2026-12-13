@@ -46,6 +46,7 @@ import {
     UserRound,
     Users,
     Wallet,
+    MonitorSmartphone,
 } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -160,6 +161,17 @@ const navigationSource: NavItem[] = [
         hideOnLaundry: true,
         hideOnWarehouse: true,
         hideOnOwner: true,
+    },
+    {
+        // Tidak disembunyikan dari pemilik: mengaktifkan & mengatur layar adalah wewenang pemilik/admin.
+        name: 'Layar Pelanggan',
+        href: '/pos/customer-display',
+        icon: MonitorSmartphone,
+        menuKey: 'pos',
+        section: 'kasir',
+        posOnly: true,
+        hideOnLaundry: true,
+        hideOnWarehouse: true,
     },
     {
         name: 'Order Laundry',

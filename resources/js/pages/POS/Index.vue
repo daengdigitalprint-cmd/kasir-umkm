@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { queueOfflineSale, setOfflineCashierId, useOfflineSync } from '@/composables/useOfflineSync';
+import { useCustomerDisplay } from '@/composables/useCustomerDisplay';
+import { MonitorSmartphone } from 'lucide-vue-next';
 import { useAllowsAdvancedRetail } from '@/composables/usePlanLimits';
 import { usePrinter, type PrinterRole } from '@/composables/usePrinter';
 import { useProductCache } from '@/composables/useProductCache';
@@ -2962,6 +2964,76 @@ watch(
 const changeAmount = computed(() => {
     return Math.max(0, amountPaid.value - cashDue.value);
 });
+
+// ─── Layar Pelanggan (layar kedua): kirim belanjaan, total, dan pembayaran ke layar depan
+const CUSTOMER_DISPLAY_PAY_LABELS: Record<string, string> = {
+    cash: 'Tunai',
+    ewallet: 'E-Wallet / QRIS',
+    qris: 'QRIS',
+    card: 'Kartu',
+    transfer: 'Transfer bank',
+    bank_transfer: 'Transfer bank',
+    split: 'Bagi pembayaran',
+    credit: 'Bayar nanti',
+    other: 'Non-tunai',
+};
+const customerDisplay = useCustomerDisplay(
+    () => (props.store as { customer_display?: { url: string; channel: string } | null } | undefined)?.customer_display ?? null,
+    () => {
+        const method = isCredit.value ? 'credit' : (paymentMethod.value ?? '');
+        const done = showInvoicePopup.value && transactionData.value ? transactionData.value : null;
+        const doneMethod = String(done?.payment_method ?? '');
+        return {
+            lines: cart.value.map((item) => {
+                const discount = effectiveLineDiscount(item);
+                return {
+                    name: item.product.name,
+                    detail: [item.variant?.name, ...item.selectedModifiers.map((m) => m.label)].filter(Boolean).join(' · '),
+                    qty: Number(item.quantity) || 0,
+                    unit: Number.isInteger(Number(item.quantity)) ? '' : (item.product.unit ?? ''),
+                    total: Math.max(0, Number(item.subtotal) - discount),
+                    discount,
+                };
+            }),
+            totals: {
+                subtotal: subtotal.value,
+                discount: lineDiscountTotal.value + discountAmount.value + appliedVoucherAmount.value,
+                service: serviceChargeAmount.value,
+                tax: taxAmount.value,
+                tip: props.store?.fnb_enabled ? Math.max(0, Number(tipAmount.value) || 0) : 0,
+                delivery: deliveryFee.value,
+                deposit: preOrderDepositApplied.value,
+                total: totalAmount.value,
+                due: balanceDue.value,
+            },
+            taxName: props.store?.tax_name ?? '',
+            paying: checkoutOpen.value,
+            payment: {
+                method,
+                label: CUSTOMER_DISPLAY_PAY_LABELS[method] ?? '',
+                paid: method === 'cash' ? Number(amountPaid.value) || 0 : 0,
+                change: method === 'cash' ? changeAmount.value : 0,
+            },
+            paid: done
+                ? {
+                      total: Number(done.total_amount) || 0,
+                      paid: Number(done.amount_paid) || 0,
+                      change: Number(done.change_amount) || 0,
+                      method: doneMethod,
+                      label: CUSTOMER_DISPLAY_PAY_LABELS[doneMethod] ?? '',
+                  }
+                : null,
+            customer: customerName.value.trim(),
+            cashier: activeCashier.value?.employee_name ?? '',
+        };
+    },
+    () => Number((page.props.auth?.user as { id?: number } | undefined)?.id ?? 0),
+);
+async function openCustomerDisplay() {
+    if (!(await customerDisplay.open())) {
+        toastWarning('Jendela layar pelanggan diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.', 6000);
+    }
+}
 /** Kekurangan uang tunai; kredit boleh bayar sebagian, jadi tidak dianggap kurang. */
 const cashShortfall = computed(() => (isCredit.value ? 0 : Math.max(0, cashDue.value - amountPaid.value)));
 /** Keterangan satu baris di bawah total pada layar input uang versi HP. */
@@ -4517,6 +4589,18 @@ const sendWhatsAppInvoice = () => {
                             <X class="h-4 w-4" />
                         </button>
                     </div>
+                    <!-- Layar Pelanggan: buka layar kedua yang menghadap pembeli -->
+                    <button
+                        v-if="customerDisplay.enabled.value"
+                        type="button"
+                        class="relative hidden h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 sm:flex"
+                        :title="customerDisplay.remoteConnected.value ? 'Layar pelanggan (tablet terhubung) — klik untuk membuka di monitor kedua' : 'Buka layar pelanggan di monitor kedua'"
+                        data-testid="open-customer-display"
+                        @click="openCustomerDisplay"
+                    >
+                        <MonitorSmartphone class="h-5 w-5" />
+                        <span v-if="customerDisplay.remoteConnected.value" class="absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
+                    </button>
                     <!-- Open Bills (Pesanan Belum Bayar): tombol + badge jumlah -->
                     <button
                         v-if="openBillEnabled || scanMejaEnabled"

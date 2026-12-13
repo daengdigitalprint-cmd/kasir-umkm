@@ -755,6 +755,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('pos')->name('pos.')->middleware(['store.active', 'role.pos'])->group(function () {
         Route::get('/', [App\Http\Controllers\POSController::class, 'index'])->name('index');
         Route::get('/cash-shift-current', [App\Http\Controllers\POSController::class, 'cashShiftCurrent'])->name('cash-shift-current');
+        // Layar Pelanggan (customer display): pengaturan + kiriman keadaan keranjang dari POS.
+        Route::get('/customer-display', [App\Http\Controllers\CustomerDisplayController::class, 'index'])->name('customer-display.index');
+        Route::post('/customer-display', [App\Http\Controllers\CustomerDisplayController::class, 'update'])->name('customer-display.update');
+        Route::post('/customer-display/regenerate', [App\Http\Controllers\CustomerDisplayController::class, 'regenerate'])->name('customer-display.regenerate');
+        Route::post('/customer-display/state', [App\Http\Controllers\CustomerDisplayController::class, 'push'])
+            ->middleware('throttle:600,1')
+            ->name('customer-display.push');
         Route::get('/transactions', [App\Http\Controllers\POSController::class, 'transactionHistory'])->name('transactions');
         Route::post('/transactions/{transaction}/void', [App\Http\Controllers\TransactionController::class, 'void'])->name('transactions.void');
         Route::post('/add-item', [App\Http\Controllers\POSController::class, 'addItem'])->name('add-item');
@@ -1068,6 +1075,14 @@ Route::get('/m/{slug}', [App\Http\Controllers\GuestMenuController::class, 'show'
 
 Route::get('/m/{slug}/status/{statusToken}', [App\Http\Controllers\GuestMenuController::class, 'status'])
     ->name('guest.menu.status');
+
+// ── Layar Pelanggan (publik lewat token): monitor kedua / tablet yang menghadap pembeli ──
+Route::get('/layar/{token}', [App\Http\Controllers\CustomerDisplayController::class, 'screen'])
+    ->middleware('throttle:60,1')
+    ->name('customer-display.screen');
+Route::get('/layar/{token}/state', [App\Http\Controllers\CustomerDisplayController::class, 'state'])
+    ->middleware('throttle:600,1')
+    ->name('customer-display.state');
 
 // ── Public Guest Routes: Pesan Antar (kurir toko) ──
 Route::get('/antar/{slug}', [App\Http\Controllers\GuestDeliveryController::class, 'show'])

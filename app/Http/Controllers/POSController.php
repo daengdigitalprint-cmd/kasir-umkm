@@ -262,6 +262,8 @@ class POSController extends Controller
                 'fnb_order_types_enabled' => FnBFeatures::orderTypesEnabled($store),
                 'fnb_split_bill_enabled' => FnBFeatures::splitBillEnabled($store),
                 'open_bill_enabled' => FnBFeatures::openBillEnabled($store),
+                // Layar Pelanggan: tautan + kanal untuk mengirim keranjang ke layar kedua (null = mati).
+                'customer_display' => \App\Support\CustomerDisplay::posConfig($store),
                 'cup_label_enabled' => (bool) ($store->settings['cup_label_enabled'] ?? false),
                 'pharmacy_enabled' => PharmacyFeatures::enabled($store),
                 'barbershop_enabled' => BarbershopFeatures::enabled($store),
