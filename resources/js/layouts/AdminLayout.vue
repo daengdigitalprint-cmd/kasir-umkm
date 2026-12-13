@@ -4,6 +4,7 @@ import UnclosedPeriodBanner from '@/components/UnclosedPeriodBanner.vue';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import MainMenu from '@/components/MainMenu.vue';
 import ConnectionStatus from '@/components/ConnectionStatus.vue';
+import IncomingOrderNotifier from '@/components/IncomingOrderNotifier.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -380,6 +381,8 @@ const isCurrentRoute = (href: string) => {
     </Head>
 
     <div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+        <!-- Popup + bunyi pesanan online baru; ikut tampil di POS layar penuh -->
+        <IncomingOrderNotifier v-if="canPos" />
         <!-- Mobile Header -->
         <!-- Disembunyikan saat desktop sidebar terlihat (landscape di tablet) -->
         <div 
@@ -392,18 +395,6 @@ const isCurrentRoute = (href: string) => {
                         <img src="/logo-kasir-umkm.png?v=2" alt="Kasir UMKM by MaccaPOS" style="height:44px;width:auto" />
                     </div>
                     <div class="flex items-center gap-2">
-                        <Button
-                            v-if="pendingIncomingCount > 0"
-                            variant="ghost"
-                            size="sm"
-                            class="relative size-9 rounded-2xl p-0 text-orange-600"
-                            title="Pesanan masuk"
-                            @click="openIncomingOrders"
-                        >
-                            <Bell class="h-5 w-5" />
-                            <span class="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-[10px] font-bold leading-5 text-white">{{ pendingIncomingCount > 99 ? '99+' : pendingIncomingCount }}</span>
-                            <span class="sr-only">{{ pendingIncomingCount }} pesanan masuk</span>
-                        </Button>
                         <Button
                             v-if="pendingIncomingCount > 0"
                             variant="ghost"

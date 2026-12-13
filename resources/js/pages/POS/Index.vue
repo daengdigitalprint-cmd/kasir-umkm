@@ -450,6 +450,12 @@ const receivablesEnabled = computed(() => Boolean((page.props as { receivables_e
 /** Modul Open Bill: aktif untuk F&B atau toko yang mengaktifkannya di pengaturan. */
 const openBillEnabled = computed(() => Boolean(props.store?.open_bill_enabled));
 const pendingTableOrderCount = computed(() => Number((page.props as { pending_table_order_count?: number }).pending_table_order_count ?? 0));
+/** Pesanan dari tautan pesan antar yang menunggu diterima (0 bila modulnya mati). */
+const pendingDeliveryOrderCount = computed(() => Number((page.props as { pending_delivery_order_count?: number }).pending_delivery_order_count ?? 0));
+/** Semua pesanan online yang menunggu ditanggapi kasir: scan meja + pesan antar. */
+const pendingIncomingCount = computed(() => (scanMejaEnabled.value ? pendingTableOrderCount.value : 0) + pendingDeliveryOrderCount.value);
+/** Lonceng membuka daftar yang punya pesanan menunggu; pesanan meja didahulukan. */
+const incomingOrdersHref = computed(() => (scanMejaEnabled.value && pendingTableOrderCount.value > 0 ? '/table-orders' : '/deliveries?status=pending'));
 /** Local reactive copy — diinisialisasi dari prop, bisa di-update via refreshCashShift(). */
 const cashShiftOpen = ref(props.cashShiftOpen ?? null);
 
@@ -4429,16 +4435,16 @@ const sendWhatsAppInvoice = () => {
                             {{ openBills.length + unpaidTableOrderCount > 99 ? '99+' : openBills.length + unpaidTableOrderCount }}
                         </span>
                     </button>
-                    <!-- Scan Meja: notif badge + banner notifikasi (potret/mobile) -->
+                    <!-- Pesanan online (scan meja + pesan antar): notif badge + banner notifikasi (potret/mobile) -->
                     <Link
-                        v-if="scanMejaEnabled && pendingTableOrderCount > 0"
-                        href="/table-orders"
+                        v-if="pendingIncomingCount > 0"
+                        :href="incomingOrdersHref"
                         class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-orange-200 bg-orange-50 text-orange-600 transition-colors hover:bg-orange-100"
                         title="Pesanan masuk"
                     >
                         <Bell class="h-5 w-5" />
                         <span class="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-600 px-1 text-[10px] leading-5 font-bold text-white">{{
-                            pendingTableOrderCount > 99 ? '99+' : pendingTableOrderCount
+                            pendingIncomingCount > 99 ? '99+' : pendingIncomingCount
                         }}</span>
                     </Link>
                     <Link
@@ -4458,8 +4464,8 @@ const sendWhatsAppInvoice = () => {
             </div>
 
             <Link
-                v-if="scanMejaEnabled && pendingTableOrderCount > 0"
-                href="/table-orders"
+                v-if="pendingIncomingCount > 0"
+                :href="incomingOrdersHref"
                 class="-mx-4 flex items-center justify-between gap-2 border-t border-violet-100 bg-violet-50 px-4 py-2 transition-colors hover:bg-violet-100 sm:-mx-6 sm:px-6 tab:hidden"
             >
                 <div class="flex min-w-0 items-center gap-2">
@@ -4467,7 +4473,7 @@ const sendWhatsAppInvoice = () => {
                         <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" />
                         <span class="relative inline-flex h-2 w-2 rounded-full bg-violet-600" />
                     </span>
-                    <p class="truncate text-xs font-bold text-violet-900">{{ pendingTableOrderCount }} pesanan masuk menunggu konfirmasi</p>
+                    <p class="truncate text-xs font-bold text-violet-900">{{ pendingIncomingCount }} pesanan masuk menunggu konfirmasi</p>
                 </div>
                 <span class="shrink-0 text-[11px] font-bold text-violet-700">Lihat →</span>
             </Link>
