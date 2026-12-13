@@ -1452,9 +1452,11 @@ const submitAndAddAnother = () => {
                                 <BarcodeScanner
                                     v-if="showBarcodeScannerCreate"
                                     mode="camera"
+                                    auto-start
                                     :active="showBarcodeScannerCreate"
                                     @scanned="(code) => { form.barcode = code; showBarcodeScannerCreate = false; }"
                                     @error="() => {}"
+                                    @close="showBarcodeScannerCreate = false"
                                 />
 
                                 <!-- Generator barcode otomatis (produk baru belum punya barcode) -->

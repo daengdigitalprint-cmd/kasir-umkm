@@ -1822,9 +1822,11 @@ const submit = () => {
                                 <BarcodeScanner
                                     v-if="showBarcodeScannerEdit"
                                     mode="camera"
+                                    auto-start
                                     :active="showBarcodeScannerEdit"
                                     @scanned="(code) => { form.barcode = code; showBarcodeScannerEdit = false; }"
                                     @error="() => {}"
+                                    @close="showBarcodeScannerEdit = false"
                                 />
 
                                 <!-- Generator barcode jika produk belum punya barcode -->

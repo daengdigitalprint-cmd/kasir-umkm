@@ -25,6 +25,7 @@ import { printCupLabels } from '@/lib/cupLabelPrint';
 import { getCachedProducts } from '@/lib/offlineDb';
 import { resolveOnlinePrice } from '@/lib/onlinePrices';
 import { buildKotPlainLines, buildReceiptPlainLinesFromPosResponse } from '@/lib/receiptPlainText';
+import { scanFeedback } from '@/lib/scanFeedback';
 import { confirmDialog, modalError, popupSuccessCenter, promptApprovalPin, toastError, toastInfo, toastSuccess, toastWarning } from '@/lib/swal';
 import { mergeReceiptConfig, printThermalReceipt, type ReceiptConfig } from '@/lib/thermalReceipt';
 import { dashboard } from '@/routes';
@@ -1669,6 +1670,10 @@ function stockInfo(product: Product): { text: string; colorClass: string; disabl
 const posBarcodeScanError = ref<string | null>(null);
 const posBarcodeLookupLoading = ref(false);
 const showBarcodeScannerPosCamera = ref(false);
+const posCameraScannerRef = ref<InstanceType<typeof BarcodeScanner> | null>(null);
+/** Jumlah produk yang masuk keranjang sejak kamera dibuka (pindai beruntun). */
+const posCameraScanCount = ref(0);
+type PosScanSource = 'camera' | 'keyboard';
 
 /** Baca XSRF-TOKEN dari cookie, fallback ke meta tag CSRF. */
 function csrfTokenPos(): string {
@@ -1686,7 +1691,25 @@ function reportPosScanFailure(msg: string) {
 /** Buka/tutup kamera POS, sekaligus bersihkan pesan scan sebelumnya. */
 function togglePosBarcodeCamera() {
     posBarcodeScanError.value = null;
+    posCameraScanCount.value = 0;
     showBarcodeScannerPosCamera.value = !showBarcodeScannerPosCamera.value;
+}
+
+/**
+ * Umpan balik kegagalan pindai kamera: bunyi/getar + tanda merah di tampilan kamera.
+ * Bila kamera sudah/akan ditutup, bunyi tetap keluar lewat scanFeedback.
+ */
+function signalPosCameraFailure(text: string) {
+    if (posCameraScannerRef.value && showBarcodeScannerPosCamera.value) {
+        posCameraScannerRef.value.notify('error', text);
+    } else {
+        scanFeedback('error');
+    }
+}
+
+/** Ada dialog pilihan (varian, tambahan, timbang) yang menunggu jawaban kasir. */
+function posPickerOpen(): boolean {
+    return variantPickerOpen.value || modifierPickerOpen.value || weighSheetProduct.value !== null;
 }
 
 /**
@@ -1721,8 +1744,9 @@ function addScannedToCart(product: Product, variant: ProductVariant | null): boo
  * Didahulukan cari di props.products lokal (latensi nol),
  * fallback ke API jika tidak ketemu (mis. produk ditambah setelah halaman dibuka).
  */
-async function handlePosBarcodeScan(code: string) {
+async function handlePosBarcodeScan(code: string, source: PosScanSource = 'keyboard') {
     if (posBarcodeLookupLoading.value) return;
+    const fromCamera = source === 'camera';
     posBarcodeScanError.value = null;
 
     // --- Cari di data lokal terlebih dahulu ---
@@ -1740,16 +1764,37 @@ async function handlePosBarcodeScan(code: string) {
 
     if (exactMatches.length === 1) {
         const { product, variant } = exactMatches[0];
-        if (addScannedToCart(product, variant)) {
-            popupSuccessCenter(`${product.name}${variant ? ' - ' + variant.name : ''} masuk keranjang.`, 1000);
+        const label = `${product.name}${variant ? ' - ' + variant.name : ''}`;
+
+        if (!addScannedToCart(product, variant)) {
+            // Alasan penolakan (stok habis, harga kosong, dst.) sudah tampil di banner + toast.
+            // Kamera dibiarkan menyala supaya kasir bisa langsung memindai barang berikutnya.
+            if (fromCamera) signalPosCameraFailure(posBarcodeScanError.value ?? `${label} tidak bisa ditambahkan.`);
+            return;
         }
-        showBarcodeScannerPosCamera.value = false;
+
+        if (!fromCamera) {
+            popupSuccessCenter(`${label} masuk keranjang.`, 1000);
+            return;
+        }
+
+        if (posPickerOpen()) {
+            // Produk butuh pilihan (varian/tambahan/timbang): tutup kamera supaya dialognya terlihat.
+            scanFeedback('success');
+            showBarcodeScannerPosCamera.value = false;
+            return;
+        }
+
+        // Pindai beruntun: kamera tetap menyala, cukup arahkan ke barang berikutnya.
+        posCameraScanCount.value += 1;
+        posCameraScannerRef.value?.notify('success', `${label} masuk keranjang`);
         return;
     }
 
     if (exactMatches.length > 1) {
         // Barcode ambigu — tampilkan di search agar kasir pilih manual
         searchQuery.value = code;
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
         reportPosScanFailure(`Barcode "${code}" cocok dengan ${exactMatches.length} produk. Pilih manual dari daftar di bawah.`);
         return;
@@ -1770,8 +1815,14 @@ async function handlePosBarcodeScan(code: string) {
         };
 
         if (!data.found) {
-            showBarcodeScannerPosCamera.value = false;
             posBarcodeScanError.value = `Barcode "${code}" tidak ditemukan di katalog produk.`;
+            if (fromCamera) {
+                // Kamera tetap menyala dan tidak ada dialog yang harus ditutup:
+                // tanda merah + dengung sudah cukup, kasir langsung lanjut ke barang berikutnya.
+                signalPosCameraFailure(`Kode "${code}" belum terdaftar`);
+                return;
+            }
+            showBarcodeScannerPosCamera.value = false;
             await modalError('Produk tidak ditemukan', `Barcode "${code}" tidak ditemukan di katalog produk.`);
             return;
         }
@@ -1781,6 +1832,7 @@ async function handlePosBarcodeScan(code: string) {
         const variant = variantId ? ((product.variants ?? []).find((v) => v.id === variantId) ?? null) : null;
         const stock = variant ? Number(variant.stock_quantity) : Number(product.stock_quantity);
 
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
 
         if (product.track_stock && !product.unlimited_stock && stock <= 0) {
@@ -1792,6 +1844,7 @@ async function handlePosBarcodeScan(code: string) {
         searchQuery.value = code;
         reportPosScanFailure(`Produk ditemukan: "${product.name}". Muat ulang halaman untuk memperbaruinya atau ketuk produk di grid.`);
     } catch {
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
         reportPosScanFailure('Gagal menghubungi server. Periksa koneksi.');
     } finally {
@@ -4616,12 +4669,53 @@ const sendWhatsAppInvoice = () => {
                         <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto">
                             <!-- Barcode Scanner POS -->
                             <div v-if="store.pos_show_barcode === true" class="mb-4 space-y-2 rounded-xl border border-teal-100 bg-teal-50/30 p-3">
-                                <div class="flex items-center gap-2">
-                                    <ScanLine class="h-4 w-4 shrink-0 text-teal-700" />
-                                    <span class="text-sm font-semibold text-teal-800">Scan barcode produk</span>
-                                    <span v-if="posBarcodeLookupLoading" class="ml-1 animate-pulse text-xs text-slate-400">Mencari…</span>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                    <div class="flex min-w-0 flex-1 items-center gap-2">
+                                        <ScanLine class="h-4 w-4 shrink-0 text-teal-700" />
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-semibold text-teal-800">Scan barcode produk</p>
+                                            <p class="text-xs text-teal-700/80">
+                                                <span v-if="posBarcodeLookupLoading" class="animate-pulse">Mencari…</span>
+                                                <span v-else-if="showBarcodeScannerPosCamera && posCameraScanCount > 0">
+                                                    {{ posCameraScanCount }} produk masuk keranjang · lanjut pindai
+                                                </span>
+                                                <span v-else-if="showBarcodeScannerPosCamera">Pindai beruntun · kamera tetap menyala</span>
+                                                <span v-else>Barcode atau QR · alat scan USB selalu aktif</span>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Satu ketukan: kamera langsung menyala -->
+                                    <button
+                                        type="button"
+                                        :class="[
+                                            'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors sm:w-auto',
+                                            showBarcodeScannerPosCamera
+                                                ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                                                : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700',
+                                        ]"
+                                        :aria-pressed="showBarcodeScannerPosCamera"
+                                        @click="togglePosBarcodeCamera"
+                                    >
+                                        <ScanLine class="h-5 w-5" />
+                                        <span>{{ showBarcodeScannerPosCamera ? 'Tutup kamera' : 'Scan via kamera' }}</span>
+                                    </button>
                                 </div>
 
+                                <!-- Scanner kamera: langsung menyala begitu dipasang, tetap menyala antar-produk -->
+                                <BarcodeScanner
+                                    v-if="showBarcodeScannerPosCamera"
+                                    ref="posCameraScannerRef"
+                                    mode="camera"
+                                    auto-start
+                                    feedback="manual"
+                                    :active="showBarcodeScannerPosCamera"
+                                    @scanned="(code) => handlePosBarcodeScan(code, 'camera')"
+                                    @error="handlePosBarcodeError"
+                                    @close="showBarcodeScannerPosCamera = false"
+                                />
+
+                                <!-- Di bawah kamera supaya bidikan tidak tergeser saat pesan muncul -->
                                 <div
                                     v-if="posBarcodeScanError"
                                     class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
@@ -4630,36 +4724,12 @@ const sendWhatsAppInvoice = () => {
                                     <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
                                     <span>{{ posBarcodeScanError }}</span>
                                 </div>
-
-                                <!-- Tombol aktifkan kamera (mobile) -->
-                                <button
-                                    type="button"
-                                    :class="[
-                                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
-                                        showBarcodeScannerPosCamera
-                                            ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                                            : 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100',
-                                    ]"
-                                    @click="togglePosBarcodeCamera"
-                                >
-                                    <ScanLine class="h-4 w-4" />
-                                    <span>{{ showBarcodeScannerPosCamera ? 'Tutup kamera' : 'Scan via kamera' }}</span>
-                                </button>
-
-                                <!-- Scanner kamera: hanya tampil saat tombol diklik -->
-                                <BarcodeScanner
-                                    v-if="showBarcodeScannerPosCamera"
-                                    mode="camera"
-                                    :active="showBarcodeScannerPosCamera"
-                                    @scanned="handlePosBarcodeScan"
-                                    @error="handlePosBarcodeError"
-                                />
                             </div>
 
                             <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
                                          berfungsi meski tampilan "Scan barcode produk" disembunyikan
                                          (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
-                            <BarcodeScanner mode="keyboard" :active="true" @scanned="handlePosBarcodeScan" @error="handlePosBarcodeError" />
+                            <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
 
                             <!-- Search -->
                             <div class="mb-6">
