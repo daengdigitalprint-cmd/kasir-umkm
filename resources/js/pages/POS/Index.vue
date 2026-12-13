@@ -1674,6 +1674,52 @@ const posCameraScannerRef = ref<InstanceType<typeof BarcodeScanner> | null>(null
 /** Jumlah produk yang masuk keranjang sejak kamera dibuka (pindai beruntun). */
 const posCameraScanCount = ref(0);
 type PosScanSource = 'camera' | 'keyboard';
+// ─── Kamera tetap terlihat saat daftar produk digulir ────────────────────────
+// Di tablet/desktop kolom produk punya gulirannya sendiri, jadi `sticky` CSS cukup.
+// Di ponsel yang bergulir adalah halaman, dan wadah konten AdminLayout memakai
+// `overflow-x-hidden` yang membuat `sticky` tidak pernah menempel. Maka di ponsel
+// kamera dipindah ke posisi `fixed` begitu tempat asalnya tergulir keluar layar;
+// tempat asalnya dipertahankan tingginya supaya daftar produk tidak melompat.
+const posCameraSlotRef = ref<HTMLElement | null>(null);
+const posCameraPinned = ref<{ left: number; width: number; height: number } | null>(null);
+let posCameraSlotHeight = 0;
+
+function updatePosCameraPin() {
+    const slot = posCameraSlotRef.value;
+    if (!slot || !showBarcodeScannerPosCamera.value) {
+        posCameraPinned.value = null;
+        return;
+    }
+    if (!posCameraPinned.value) posCameraSlotHeight = slot.offsetHeight;
+    const rect = slot.getBoundingClientRect();
+    // window.scrollY > 0 hanya terjadi bila halamannya sendiri yang bergulir (ponsel).
+    posCameraPinned.value =
+        window.scrollY > 0 && rect.top < 0 ? { left: rect.left, width: rect.width, height: posCameraSlotHeight } : null;
+}
+
+function stopPosCameraPinTracking() {
+    window.removeEventListener('scroll', updatePosCameraPin);
+    window.removeEventListener('resize', updatePosCameraPin);
+    posCameraPinned.value = null;
+}
+
+watch(showBarcodeScannerPosCamera, async (open) => {
+    stopPosCameraPinTracking();
+    if (!open) return;
+    await nextTick();
+    window.addEventListener('scroll', updatePosCameraPin, { passive: true });
+    window.addEventListener('resize', updatePosCameraPin, { passive: true });
+    updatePosCameraPin();
+});
+
+onUnmounted(stopPosCameraPinTracking);
+
+/** Teks di bilah bawah tampilan kamera saat tidak ada hasil pindai yang sedang ditampilkan. */
+const posCameraHint = computed(() => {
+    if (posBarcodeLookupLoading.value) return 'Mencari…';
+    if (posCameraScanCount.value > 0) return `${posCameraScanCount.value} produk masuk keranjang · arahkan ke barang berikutnya`;
+    return '';
+});
 
 /** Baca XSRF-TOKEN dari cookie, fallback ke meta tag CSRF. */
 function csrfTokenPos(): string {
@@ -4667,82 +4713,94 @@ const sendWhatsAppInvoice = () => {
                 <div class="tab:h-full tab:min-h-0 tab:max-lg:col-span-6 lg:col-span-7">
                     <Card class="mb-4 border-0 shadow-lg tab:mb-0 tab:flex tab:h-full tab:flex-col">
                         <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto">
-                            <!-- Barcode Scanner POS -->
-                            <div v-if="store.pos_show_barcode === true" class="mb-4 space-y-2 rounded-xl border border-teal-100 bg-teal-50/30 p-3">
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                                    <div class="flex min-w-0 flex-1 items-center gap-2">
-                                        <ScanLine class="h-4 w-4 shrink-0 text-teal-700" />
-                                        <div class="min-w-0">
-                                            <p class="text-sm font-semibold text-teal-800">Scan barcode produk</p>
-                                            <p class="text-xs text-teal-700/80">
-                                                <span v-if="posBarcodeLookupLoading" class="animate-pulse">Mencari…</span>
-                                                <span v-else-if="showBarcodeScannerPosCamera && posCameraScanCount > 0">
-                                                    {{ posCameraScanCount }} produk masuk keranjang · lanjut pindai
-                                                </span>
-                                                <span v-else-if="showBarcodeScannerPosCamera">Pindai beruntun · kamera tetap menyala</span>
-                                                <span v-else>Barcode atau QR · alat scan USB selalu aktif</span>
-                                            </p>
-                                        </div>
+                            <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
+                                         berfungsi meski tombol Scan kamera disembunyikan
+                                         (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
+                            <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
+
+                            <!-- Cari + Scan: satu baris untuk "mencari barang", diketik atau dipindai -->
+                            <div :class="showBarcodeScannerPosCamera || posBarcodeScanError ? 'mb-3' : 'mb-6'">
+                                <div class="flex gap-2">
+                                    <div class="relative min-w-0 flex-1">
+                                        <Search class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
+                                        <Input
+                                            ref="searchInputRef"
+                                            v-model="searchQuery"
+                                            placeholder="Cari produk, SKU, atau barcode…  (F2)"
+                                            :class="[
+                                                'border-gray-300 pl-9 text-sm focus:border-primary/70 focus:ring-primary/70',
+                                                store.pos_show_barcode === true ? 'h-11 lg:h-9' : 'h-9',
+                                            ]"
+                                            @keyup.enter="handleSearchEnter"
+                                        />
                                     </div>
 
-                                    <!-- Satu ketukan: kamera langsung menyala -->
+                                    <!-- Satu ketukan: kamera langsung menyala dan tetap menyala antar-produk -->
                                     <button
+                                        v-if="store.pos_show_barcode === true"
                                         type="button"
                                         :class="[
-                                            'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors sm:w-auto',
+                                            'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3.5 text-sm font-semibold transition-colors lg:h-9',
                                             showBarcodeScannerPosCamera
                                                 ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                                                 : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700',
                                         ]"
+                                        :aria-label="showBarcodeScannerPosCamera ? 'Tutup kamera pemindai' : 'Scan barcode produk dengan kamera'"
                                         :aria-pressed="showBarcodeScannerPosCamera"
                                         @click="togglePosBarcodeCamera"
                                     >
-                                        <ScanLine class="h-5 w-5" />
-                                        <span>{{ showBarcodeScannerPosCamera ? 'Tutup kamera' : 'Scan via kamera' }}</span>
+                                        <X v-if="showBarcodeScannerPosCamera" class="h-5 w-5" />
+                                        <ScanLine v-else class="h-5 w-5" />
+                                        <span>{{ showBarcodeScannerPosCamera ? 'Tutup' : 'Scan' }}</span>
                                     </button>
                                 </div>
-
-                                <!-- Scanner kamera: langsung menyala begitu dipasang, tetap menyala antar-produk -->
-                                <BarcodeScanner
-                                    v-if="showBarcodeScannerPosCamera"
-                                    ref="posCameraScannerRef"
-                                    mode="camera"
-                                    auto-start
-                                    feedback="manual"
-                                    :active="showBarcodeScannerPosCamera"
-                                    @scanned="(code) => handlePosBarcodeScan(code, 'camera')"
-                                    @error="handlePosBarcodeError"
-                                    @close="showBarcodeScannerPosCamera = false"
-                                />
-
-                                <!-- Di bawah kamera supaya bidikan tidak tergeser saat pesan muncul -->
-                                <div
-                                    v-if="posBarcodeScanError"
-                                    class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-                                    role="alert"
+                                <p
+                                    v-if="posBarcodeLookupLoading && !showBarcodeScannerPosCamera"
+                                    class="mt-1 animate-pulse text-xs text-slate-400"
                                 >
-                                    <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
-                                    <span>{{ posBarcodeScanError }}</span>
+                                    Mencari produk…
+                                </p>
+                            </div>
+
+                            <!-- Kamera tetap terlihat saat daftar produk digulir: `sticky` di tablet/desktop,
+                                         `fixed` di ponsel (lihat updatePosCameraPin). -->
+                            <div
+                                v-if="store.pos_show_barcode === true && showBarcodeScannerPosCamera"
+                                ref="posCameraSlotRef"
+                                class="mb-3 tab:sticky tab:top-0 tab:z-20"
+                                :style="posCameraPinned ? { height: `${posCameraPinned.height}px` } : undefined"
+                            >
+                                <div
+                                    :class="[
+                                        'bg-card py-2',
+                                        posCameraPinned ? 'fixed top-0 z-40 pt-[calc(0.5rem+env(safe-area-inset-top))] shadow-md' : '',
+                                    ]"
+                                    :style="posCameraPinned ? { left: `${posCameraPinned.left}px`, width: `${posCameraPinned.width}px` } : undefined"
+                                >
+                                    <div class="mx-auto max-w-md">
+                                        <BarcodeScanner
+                                            ref="posCameraScannerRef"
+                                            mode="camera"
+                                            auto-start
+                                            feedback="manual"
+                                            :hint="posCameraHint"
+                                            :active="showBarcodeScannerPosCamera"
+                                            @scanned="(code) => handlePosBarcodeScan(code, 'camera')"
+                                            @error="handlePosBarcodeError"
+                                            @close="showBarcodeScannerPosCamera = false"
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
-                            <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
-                                         berfungsi meski tampilan "Scan barcode produk" disembunyikan
-                                         (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
-                            <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
-
-                            <!-- Search -->
-                            <div class="mb-6">
-                                <div class="relative">
-                                    <Search class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
-                                    <Input
-                                        ref="searchInputRef"
-                                        v-model="searchQuery"
-                                        placeholder="Cari produk, SKU, atau barcode…  (F2)"
-                                        class="h-9 border-gray-300 pl-9 text-sm focus:border-primary/70 focus:ring-primary/70"
-                                        @keyup.enter="handleSearchEnter"
-                                    />
-                                </div>
+                            <!-- Di bawah kamera supaya bidikan tidak tergeser saat pesan muncul -->
+                            <div
+                                v-if="posBarcodeScanError"
+                                class="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                                role="alert"
+                            >
+                                <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
+                                <span>{{ posBarcodeScanError }}</span>
                             </div>
 
                             <!-- Category Slider -->

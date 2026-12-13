@@ -15,6 +15,8 @@
  *   feedback: 'auto' | 'manual' — 'auto': bunyi/getar/tanda hijau begitu kode
  *       terbaca. 'manual': induk memanggil notify() setelah tahu hasilnya
  *       (mis. produk ditemukan atau tidak).
+ *   hint: string — teks bilah bawah tampilan kamera saat menunggu kode
+ *       (bawaan: "Arahkan barcode / QR ke dalam kotak").
  *
  * Emits:
  *   scanned(barcode: string) — barcode berhasil terbaca
@@ -35,12 +37,14 @@ const props = withDefaults(
         active?: boolean;
         autoStart?: boolean;
         feedback?: 'auto' | 'manual';
+        hint?: string;
     }>(),
     {
         mode: 'both',
         active: true,
         autoStart: false,
         feedback: 'auto',
+        hint: '',
     },
 );
 
@@ -743,7 +747,7 @@ watch(
                             <XCircle v-else class="h-4 w-4 shrink-0" />
                             <span class="line-clamp-2">{{ flash.text || (flash.kind === 'success' ? 'Terbaca' : 'Gagal') }}</span>
                         </template>
-                        <span v-else class="text-xs">Arahkan barcode / QR ke dalam kotak</span>
+                        <span v-else class="text-xs">{{ hint || 'Arahkan barcode / QR ke dalam kotak' }}</span>
                     </div>
 
                     <!-- Loading overlay (di atas video, bukan menggantikan) -->
