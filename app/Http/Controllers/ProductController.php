@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\ProductImportTemplateExport;
 use App\Exports\ProductsExport;
 use App\Exports\ProductsWithComponentsExport;
+use App\Http\Controllers\Concerns\QueriesProductCategories;
 use App\Imports\ProductsImport;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -15,27 +16,27 @@ use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Services\ProductImportService;
+use App\Services\Products\ProductBatches;
+use App\Services\Products\ProductBundles;
+use App\Services\Products\ProductModifiers;
+use App\Services\Products\ProductSaleConsumptions;
+use App\Services\Products\ProductVariants;
 use App\Support\BarbershopFeatures;
 use App\Support\BarbershopSampleServices;
 use App\Support\BaseUnit;
 use App\Support\BatchTracking;
 use App\Support\BusinessTypePresets;
-use App\Support\CacheKeys;
 use App\Support\CostVisibility;
 use App\Support\InventoryType;
-use App\Support\ModifierOptions;
 use App\Support\OnlinePrices;
 use App\Support\PharmacyFeatures;
 use App\Support\ProductQuantity;
 use App\Support\StockAdjustmentApproval;
 use App\Support\StoreDefaultProductCategories;
 use App\Support\StorePlanLimits;
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -47,6 +48,15 @@ use Maatwebsite\Excel\Facades\Excel;
 class ProductController extends Controller
 {
     use AuthorizesRequests;
+    use QueriesProductCategories;
+
+    public function __construct(
+        private readonly ProductBatches $productBatches,
+        private readonly ProductBundles $productBundles,
+        private readonly ProductModifiers $productModifiers,
+        private readonly ProductSaleConsumptions $saleConsumptions,
+        private readonly ProductVariants $productVariants,
+    ) {}
 
     public function index(Request $request)
     {
@@ -150,7 +160,7 @@ class ProductController extends Controller
             'lowStockCount' => $lowStockCount,
             // Hitungan seluruh toko (bukan hanya halaman ini) untuk tombol ringkasan.
             'counts' => [
-                'all' => $store->products()->count(),
+                'all' => $store->displayProductsCount(),
                 'low' => $this->scopeLowStock($store->products())->count(),
                 'out' => $this->scopeOutOfStock($store->products())->count(),
                 'inactive' => $store->products()->where('is_active', false)->count(),
@@ -398,8 +408,8 @@ class ProductController extends Controller
             return redirect()->route('stores.create')
                 ->with('error', 'Anda perlu membuat toko terlebih dahulu.');
         }
-        $bundleCatalogProducts = $this->bundleCatalogProductsForStore($store, null);
-        $saleConsumptionCatalog = $this->saleConsumptionCatalogForStore($store, null);
+        $bundleCatalogProducts = $this->productBundles->bundleCatalogProductsForStore($store, null);
+        $saleConsumptionCatalog = $this->saleConsumptions->saleConsumptionCatalogForStore($store, null);
 
         $productCategories = $this->productCategoriesQuery($store)
             ->orderBy('sort_order')
@@ -598,7 +608,7 @@ class ProductController extends Controller
         }
 
         if ($hasVariants) {
-            $vRows = $this->decodeVariantsJson($request->input('variants_json'));
+            $vRows = $this->productVariants->decodeVariantsJson($request->input('variants_json'));
             if ($vRows === null || count($vRows) < 1) {
                 throw ValidationException::withMessages([
                     'variants_json' => 'Tambahkan minimal satu varian.',
@@ -607,7 +617,7 @@ class ProductController extends Controller
         }
 
         if ($isBundle) {
-            $bRows = $this->decodeBundlesJson($request->input('bundles_json'));
+            $bRows = $this->productBundles->decodeBundlesJson($request->input('bundles_json'));
             if ($bRows === null || count($bRows) < 1) {
                 throw ValidationException::withMessages([
                     'bundles_json' => 'Tambahkan minimal satu komponen paket.',
@@ -619,7 +629,7 @@ class ProductController extends Controller
 
         $categoryFields = $this->categoryFieldsForStore($store, $validated['product_category_id'] ?? null);
 
-        $saleConsumptionRows = $this->decodeSaleConsumptionsJson($request->input('sale_consumptions_json')) ?? [];
+        $saleConsumptionRows = $this->saleConsumptions->decodeSaleConsumptionsJson($request->input('sale_consumptions_json')) ?? [];
         if ($hasVariants && $saleConsumptionRows !== []) {
             throw ValidationException::withMessages([
                 'sale_consumptions_json' => 'Konsumsi produk bervarian dapat diatur setelah produk dibuat melalui halaman Edit.',
@@ -631,13 +641,13 @@ class ProductController extends Controller
             'is_bundle' => $isBundle,
             'has_variants' => $hasVariants,
         ]);
-        $normalizedSaleConsumptions = $this->normalizeSaleConsumptions($saleConsumptionTarget, $store, $saleConsumptionRows);
+        $normalizedSaleConsumptions = $this->saleConsumptions->normalizeSaleConsumptions($saleConsumptionTarget, $store, $saleConsumptionRows);
 
         // Staf tanpa akses HPP tidak mengisi HPP: biarkan kosong untuk dilengkapi pengelola/pembelian.
         $initialCost = CostVisibility::canSee($request->user()) && isset($validated['cost_price']) && is_numeric($validated['cost_price'])
             ? (float) $validated['cost_price']
             : null;
-        if ($this->hasProductionOutputConsumption($normalizedSaleConsumptions)) {
+        if ($this->saleConsumptions->hasProductionOutputConsumption($normalizedSaleConsumptions)) {
             $initialCost = null;
         }
 
@@ -651,7 +661,7 @@ class ProductController extends Controller
                 && isset($validated['wholesale_price']) && is_numeric($validated['wholesale_price']) && (float) $validated['wholesale_price'] > 0
                 ? (float) $validated['wholesale_price']
                 : null,
-            'online_prices' => $this->onlinePricesForPayload($store, $validated['inventory_type'] ?? null, $validated['online_prices'] ?? null),
+            'online_prices' => $this->productVariants->onlinePricesForPayload($store, $validated['inventory_type'] ?? null, $validated['online_prices'] ?? null),
             'cost_price' => $initialCost,
             'average_cost' => $initialCost,
             'stock_quantity' => ($hasVariants || $isBundle)
@@ -686,7 +696,7 @@ class ProductController extends Controller
         if (($store->business_type ?? '') === 'fnb') {
             $createPayload['modifier_options'] = $isBundle
                 ? []
-                : $this->decodeModifierOptionsJson($request->input('modifier_options_json'));
+                : $this->productModifiers->decodeModifierOptionsJson($request->input('modifier_options_json'));
         }
 
         $product = $store->products()->create($createPayload);
@@ -703,15 +713,15 @@ class ProductController extends Controller
         if ($product->has_variants) {
             ProductBundleItem::where('bundle_product_id', $product->id)->delete();
             ProductBatch::where('product_id', $product->id)->delete();
-            $vDecoded = $this->decodeVariantsJson($request->input('variants_json'));
-            $this->replaceProductVariants($product, $store, $vDecoded ?? [], $qtyRules);
+            $vDecoded = $this->productVariants->decodeVariantsJson($request->input('variants_json'));
+            $this->productVariants->replaceProductVariants($product, $store, $vDecoded ?? [], $qtyRules);
         } elseif ($product->is_bundle) {
             ProductBatch::where('product_id', $product->id)->delete();
             ProductVariant::where('product_id', $product->id)->delete();
-            $bDecoded = $this->decodeBundlesJson($request->input('bundles_json'));
-            $this->replaceProductBundleItems($product, $store, $bDecoded ?? []);
+            $bDecoded = $this->productBundles->decodeBundlesJson($request->input('bundles_json'));
+            $this->productBundles->replaceProductBundleItems($product, $store, $bDecoded ?? []);
         } elseif (BatchTracking::enabled($store) && $product->track_stock) {
-            $rows = $this->decodeBatchesJson($request->input('batches_json'));
+            $rows = $this->productBatches->decodeBatchesJson($request->input('batches_json'));
             if ($rows === null) {
                 if (PharmacyFeatures::enabled($store)) {
                     throw ValidationException::withMessages([
@@ -724,19 +734,19 @@ class ProductController extends Controller
                     'batch_code' => null,
                 ]];
             }
-            $this->assertPharmacyBatchExpiryRules($store, $rows);
-            $this->replaceProductBatches($product, $rows);
+            $this->productBatches->assertPharmacyBatchExpiryRules($store, $rows);
+            $this->productBatches->replaceProductBatches($product, $rows);
             $sum = ProductBatch::where('product_id', $product->id)->sum('quantity_remaining');
             $product->update(['stock_quantity' => ProductQuantity::normalizeStorageAmount($product, $sum)]);
         }
 
-        $this->syncModifierGroups($product, $request->input('modifier_group_ids_json'));
+        $this->productModifiers->syncModifierGroups($product, $request->input('modifier_group_ids_json'));
         if ($request->has('fresh_days')) {
             \App\Support\FishFeatures::saveFreshDays($product->store, $product, $request->input('fresh_days'));
         }
 
         if (! $product->has_variants && ! $product->is_bundle) {
-            $this->replaceSaleConsumptions($product, $normalizedSaleConsumptions);
+            $this->saleConsumptions->replaceSaleConsumptions($product, $normalizedSaleConsumptions);
         }
 
         if ($product->track_stock && $product->has_variants) {
@@ -892,8 +902,8 @@ class ProductController extends Controller
                 ->all();
         }
 
-        $bundleCatalogProducts = $this->bundleCatalogProductsForStore($store, $product);
-        $saleConsumptionCatalog = $this->saleConsumptionCatalogForStore($store, $product);
+        $bundleCatalogProducts = $this->productBundles->bundleCatalogProductsForStore($store, $product);
+        $saleConsumptionCatalog = $this->saleConsumptions->saleConsumptionCatalogForStore($store, $product);
         $saleConsumptionsPayload = $product->saleConsumptions()
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -1091,7 +1101,7 @@ class ProductController extends Controller
         }
 
         if ($hasVariants) {
-            $vRows = $this->decodeVariantsJson($request->input('variants_json'));
+            $vRows = $this->productVariants->decodeVariantsJson($request->input('variants_json'));
             if ($vRows === null || count($vRows) < 1) {
                 throw ValidationException::withMessages([
                     'variants_json' => 'Lengkapi data varian (minimal satu).',
@@ -1100,7 +1110,7 @@ class ProductController extends Controller
         }
 
         if ($isBundle) {
-            $bRows = $this->decodeBundlesJson($request->input('bundles_json'));
+            $bRows = $this->productBundles->decodeBundlesJson($request->input('bundles_json'));
             if ($bRows === null || count($bRows) < 1) {
                 throw ValidationException::withMessages([
                     'bundles_json' => 'Lengkapi komponen paket (minimal satu).',
@@ -1171,7 +1181,7 @@ class ProductController extends Controller
         // Harga toko online hanya diubah bila saklarnya aktif di Pengaturan dan form mengirim
         // isiannya; selain itu nilai lama dibiarkan agar tidak hilang saat saklar dimatikan sementara.
         if (OnlinePrices::enabled($product->store) && $request->has('online_prices')) {
-            $dataToUpdate['online_prices'] = $this->onlinePricesForPayload(
+            $dataToUpdate['online_prices'] = $this->productVariants->onlinePricesForPayload(
                 $product->store,
                 $dataToUpdate['inventory_type'],
                 $validated['online_prices'] ?? null,
@@ -1187,15 +1197,15 @@ class ProductController extends Controller
         if (($product->store->business_type ?? '') === 'fnb') {
             $dataToUpdate['modifier_options'] = $isBundle
                 ? []
-                : $this->decodeModifierOptionsJson($request->input('modifier_options_json'));
+                : $this->productModifiers->decodeModifierOptionsJson($request->input('modifier_options_json'));
         }
 
         if ($hasVariants) {
             if (StorePlanLimits::allowsAdvancedRetailFeatures($product->store)) {
                 ProductBundleItem::where('bundle_product_id', $product->id)->delete();
                 ProductBatch::where('product_id', $product->id)->delete();
-                $vDecode = $this->decodeVariantsJson($request->input('variants_json'));
-                $this->replaceProductVariants($product, $product->store, $vDecode ?? [], $qtyProxy);
+                $vDecode = $this->productVariants->decodeVariantsJson($request->input('variants_json'));
+                $this->productVariants->replaceProductVariants($product, $product->store, $vDecode ?? [], $qtyProxy);
             }
             $product->refresh();
             $dataToUpdate['stock_quantity'] = (string) $product->stock_quantity;
@@ -1203,8 +1213,8 @@ class ProductController extends Controller
             if (StorePlanLimits::allowsAdvancedRetailFeatures($product->store)) {
                 ProductVariant::where('product_id', $product->id)->delete();
                 ProductBatch::where('product_id', $product->id)->delete();
-                $bDecode = $this->decodeBundlesJson($request->input('bundles_json'));
-                $this->replaceProductBundleItems($product, $product->store, $bDecode ?? []);
+                $bDecode = $this->productBundles->decodeBundlesJson($request->input('bundles_json'));
+                $this->productBundles->replaceProductBundleItems($product, $product->store, $bDecode ?? []);
                 $dataToUpdate['stock_quantity'] = '0.0000';
                 $dataToUpdate['min_stock_level'] = '0.0000';
             } else {
@@ -1217,14 +1227,14 @@ class ProductController extends Controller
             ProductVariant::where('product_id', $product->id)->delete();
 
             if (BatchTracking::enabled($product->store) && $dataToUpdate['track_stock']) {
-                $rows = $this->decodeBatchesJson($request->input('batches_json'));
+                $rows = $this->productBatches->decodeBatchesJson($request->input('batches_json'));
                 if ($rows === null) {
                     throw ValidationException::withMessages([
                         'batches_json' => 'Susunan batch wajib diisi saat mode batch aktif.',
                     ]);
                 }
-                $this->assertPharmacyBatchExpiryRules($product->store, $rows);
-                $this->replaceProductBatches($product, $rows);
+                $this->productBatches->assertPharmacyBatchExpiryRules($product->store, $rows);
+                $this->productBatches->replaceProductBatches($product, $rows);
                 $sumB = ProductBatch::where('product_id', $product->id)->sum('quantity_remaining');
                 $dataToUpdate['stock_quantity'] = ProductQuantity::normalizeStorageAmount($qtyProxy, $sumB);
             }
@@ -1243,18 +1253,18 @@ class ProductController extends Controller
             unset($dataToUpdate['cost_price'], $dataToUpdate['average_cost']);
         }
 
-        $saleConsumptionRows = $this->decodeSaleConsumptionsJson($request->input('sale_consumptions_json')) ?? [];
+        $saleConsumptionRows = $this->saleConsumptions->decodeSaleConsumptionsJson($request->input('sale_consumptions_json')) ?? [];
         $saleConsumptionTarget = $product->replicate();
         $saleConsumptionTarget->id = $product->id;
         $saleConsumptionTarget->inventory_type = $dataToUpdate['inventory_type'];
         $saleConsumptionTarget->is_bundle = $dataToUpdate['is_bundle'];
         $saleConsumptionTarget->has_variants = $dataToUpdate['has_variants'];
-        $normalizedSaleConsumptions = $this->normalizeSaleConsumptions(
+        $normalizedSaleConsumptions = $this->saleConsumptions->normalizeSaleConsumptions(
             $saleConsumptionTarget,
             $product->store,
             $saleConsumptionRows,
         );
-        if ($this->hasProductionOutputConsumption($normalizedSaleConsumptions)) {
+        if ($this->saleConsumptions->hasProductionOutputConsumption($normalizedSaleConsumptions)) {
             $dataToUpdate['cost_price'] = null;
             $dataToUpdate['average_cost'] = null;
         }
@@ -1282,8 +1292,8 @@ class ProductController extends Controller
                 // Isi satuan beli (F3) dihitung dalam satuan dasar lama, jadi tidak berlaku lagi.
                 $product->units()->delete();
             }
-            $this->replaceSaleConsumptions($product, $normalizedSaleConsumptions);
-            $this->syncModifierGroups($product, $modifierGroupIdsJson);
+            $this->saleConsumptions->replaceSaleConsumptions($product, $normalizedSaleConsumptions);
+            $this->productModifiers->syncModifierGroups($product, $modifierGroupIdsJson);
 
             return $updated;
         });
@@ -1566,737 +1576,6 @@ class ProductController extends Controller
     }
 
     /**
-     * @return array<int, array{key: string, label: string, price: float}>|null
-     */
-    /**
-     * Tempel grup pilihan tambahan ke produk. Null = form tidak mengirim field ini
-     * (mis. klien lama) sehingga tautan yang ada dibiarkan. Paket tidak memakai pilihan.
-     */
-    private function syncModifierGroups(Product $product, ?string $raw): void
-    {
-        if ($raw === null) {
-            return;
-        }
-
-        $ids = json_decode($raw, true);
-        $ids = is_array($ids) ? array_values(array_unique(array_map('intval', $ids))) : [];
-
-        if ($product->is_bundle || $ids === []) {
-            $product->modifierGroups()->detach();
-
-            return;
-        }
-
-        $valid = \App\Models\ModifierGroup::query()
-            ->where('store_id', $product->store_id)
-            ->whereIn('id', $ids)
-            ->pluck('id')
-            ->all();
-
-        $sync = [];
-        foreach ($ids as $order => $id) {
-            if (in_array($id, $valid, true)) {
-                $sync[$id] = ['sort_order' => $order];
-            }
-        }
-
-        $product->modifierGroups()->sync($sync);
-    }
-
-    private function decodeModifierOptionsJson(?string $raw): ?array
-    {
-        if ($raw === null || trim((string) $raw) === '') {
-            return null;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw ValidationException::withMessages([
-                'modifier_options_json' => 'Format opsi modifier tidak valid (JSON).',
-            ]);
-        }
-
-        return ModifierOptions::normalize($decoded);
-    }
-
-    /**
-     * @return array<int, array{quantity_remaining: mixed, expiry_date: ?string, batch_code: ?string}>|null
-     */
-    private function decodeBatchesJson(?string $raw): ?array
-    {
-        if ($raw === null || trim($raw) === '') {
-            return null;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw ValidationException::withMessages([
-                'batches_json' => 'Format data batch tidak valid (JSON).',
-            ]);
-        }
-
-        return $decoded;
-    }
-
-    /**
-     * @param  array<int, mixed>  $rows
-     */
-    /**
-     * @return array<int, mixed>|null
-     */
-    private function decodeVariantsJson(?string $raw): ?array
-    {
-        if ($raw === null || trim((string) $raw) === '') {
-            return null;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw ValidationException::withMessages([
-                'variants_json' => 'Format data varian tidak valid (JSON).',
-            ]);
-        }
-
-        return $decoded;
-    }
-
-    /**
-     * Harga toko online (GoFood/GrabFood/ShopeeFood) untuk disimpan di produk.
-     * Hanya produk jual yang punya harga online; bahan baku & kemasan selalu null.
-     *
-     * @return array<string, float>|null
-     */
-    private function onlinePricesForPayload(Store $store, ?string $inventoryType, mixed $raw): ?array
-    {
-        if (! OnlinePrices::enabled($store)) {
-            return null;
-        }
-        if (in_array(InventoryType::normalize($inventoryType), [InventoryType::RAW_MATERIAL, InventoryType::PACKAGING], true)) {
-            return null;
-        }
-
-        return OnlinePrices::normalize($raw);
-    }
-
-    /**
-     * @param  array<int, mixed>  $rows
-     */
-    private function replaceProductVariants(Product $product, Store $store, array $rows, Product $qtyContext): void
-    {
-        $this->assertVariantSkuBarcodeUniqueInStore($store, $product->id, $rows);
-
-        $wholesaleEnabled = (bool) ($store->settings['wholesale_enabled'] ?? false);
-        $onlineEnabled = OnlinePrices::enabled($store);
-        $normalized = [];
-        $sort = 0;
-
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $name = isset($row['name']) ? trim((string) $row['name']) : '';
-            if ($name === '') {
-                continue;
-            }
-
-            $sku = isset($row['sku']) ? trim((string) $row['sku']) : '';
-            $sku = $sku === '' ? null : mb_substr($sku, 0, 255);
-            $barcode = isset($row['barcode']) ? trim((string) $row['barcode']) : '';
-            $barcode = $barcode === '' ? null : mb_substr($barcode, 0, 255);
-
-            $price = null;
-            if (isset($row['price']) && $row['price'] !== '' && is_numeric($row['price'])) {
-                $price = round((float) $row['price'], 2);
-            }
-
-            $cost = null;
-            if (isset($row['cost_price']) && $row['cost_price'] !== '' && is_numeric($row['cost_price'])) {
-                $cost = round((float) $row['cost_price'], 2);
-            }
-
-            $wholesalePrice = null;
-            if ($wholesaleEnabled && isset($row['wholesale_price']) && $row['wholesale_price'] !== '' && is_numeric($row['wholesale_price']) && (float) $row['wholesale_price'] > 0) {
-                $wholesalePrice = round((float) $row['wholesale_price'], 2);
-            }
-
-            $variantId = isset($row['id']) && is_numeric($row['id']) ? (int) $row['id'] : null;
-            if ($variantId !== null && ! ProductVariant::query()
-                ->whereKey($variantId)
-                ->where('product_id', $product->id)
-                ->where('store_id', $store->id)
-                ->exists()) {
-                throw ValidationException::withMessages([
-                    'variants_json' => 'Varian yang akan diperbarui tidak valid.',
-                ]);
-            }
-
-            $normalized[] = [
-                'id' => $variantId,
-                'name' => mb_substr($name, 0, 120),
-                'sku' => $sku,
-                'barcode' => $barcode,
-                'price' => $price,
-                'cost_price' => $cost,
-                'wholesale_price' => $wholesalePrice,
-                // Tanpa kunci `online_prices` (saklar mati / klien lama) harga online varian lama dipertahankan.
-                'has_online_prices' => $onlineEnabled && array_key_exists('online_prices', $row),
-                'online_prices' => OnlinePrices::normalize($row['online_prices'] ?? null),
-                'stock_quantity' => ProductQuantity::normalizeStorageAmount($qtyContext, $row['stock_quantity'] ?? 0),
-                'min_stock_level' => ProductQuantity::normalizeStorageAmount($qtyContext, $row['min_stock_level'] ?? 0),
-                'is_active' => (bool) ($row['is_active'] ?? true),
-                'sort_order' => $sort,
-            ];
-            $sort++;
-        }
-
-        if ($normalized === []) {
-            throw ValidationException::withMessages([
-                'variants_json' => 'Minimal satu varian dengan nama terisi.',
-            ]);
-        }
-
-        $keptVariantIds = [];
-        foreach ($normalized as $r) {
-            $variant = $r['id']
-                ? ProductVariant::query()->whereKey($r['id'])->where('product_id', $product->id)->firstOrFail()
-                : new ProductVariant([
-                    'store_id' => $store->id,
-                    'product_id' => $product->id,
-                ]);
-            $fill = [
-                'name' => $r['name'],
-                'sku' => $r['sku'],
-                'barcode' => $r['barcode'],
-                'price' => $r['price'],
-                'cost_price' => $r['cost_price'],
-                'wholesale_price' => $r['wholesale_price'],
-                'stock_quantity' => $r['stock_quantity'],
-                'min_stock_level' => $r['min_stock_level'],
-                'is_active' => $r['is_active'],
-                'sort_order' => $r['sort_order'],
-            ];
-            // Varian lama yang disimpan staf tanpa akses HPP: HPP-nya tidak ikut diubah.
-            if ($r['id'] && ! CostVisibility::canSee(auth()->user())) {
-                unset($fill['cost_price']);
-            }
-            if ($r['has_online_prices']) {
-                $fill['online_prices'] = $r['online_prices'];
-            }
-            // Modul grosir mati: kolom Grosir tidak tampil, jadi harga grosir varian lama tidak disentuh.
-            if ($r['id'] && ! $wholesaleEnabled) {
-                unset($fill['wholesale_price']);
-            }
-            $variant->fill($fill);
-            $variant->save();
-            $keptVariantIds[] = $variant->id;
-        }
-
-        ProductVariant::query()
-            ->where('product_id', $product->id)
-            ->whereNotIn('id', $keptVariantIds)
-            ->delete();
-
-        $sum = (string) ProductVariant::where('product_id', $product->id)->sum('stock_quantity');
-        $product->update([
-            'stock_quantity' => ProductQuantity::normalizeStorageAmount($qtyContext, $sum),
-        ]);
-    }
-
-    /**
-     * @param  array<int, mixed>  $rows
-     */
-    private function assertVariantSkuBarcodeUniqueInStore(Store $store, ?int $ignoreProductId, array $rows): void
-    {
-        $skus = [];
-        $barcodes = [];
-
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $sku = isset($row['sku']) ? trim((string) $row['sku']) : '';
-            if ($sku !== '') {
-                $k = mb_strtolower($sku);
-                if (isset($skus[$k])) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'SKU varian «'.$sku.'» duplikat dalam daftar.',
-                    ]);
-                }
-                $skus[$k] = true;
-            }
-            $bc = isset($row['barcode']) ? trim((string) $row['barcode']) : '';
-            if ($bc !== '') {
-                $bk = mb_strtolower($bc);
-                if (isset($barcodes[$bk])) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'Barcode varian duplikat dalam daftar.',
-                    ]);
-                }
-                $barcodes[$bk] = true;
-            }
-        }
-
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $sku = isset($row['sku']) ? trim((string) $row['sku']) : '';
-            if ($sku !== '') {
-                $q = Product::query()->where('store_id', $store->id)->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)]);
-                if ($ignoreProductId) {
-                    $q->where('id', '!=', $ignoreProductId);
-                }
-                if ($q->exists()) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'SKU «'.$sku.'» sudah dipakai produk lain.',
-                    ]);
-                }
-
-                $qv = ProductVariant::query()->where('store_id', $store->id)->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)]);
-                if ($ignoreProductId) {
-                    $qv->where('product_id', '!=', $ignoreProductId);
-                }
-                if ($qv->exists()) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'SKU «'.$sku.'» sudah dipakai varian lain.',
-                    ]);
-                }
-            }
-
-            $bc = isset($row['barcode']) ? trim((string) $row['barcode']) : '';
-            if ($bc !== '') {
-                $q = Product::query()->where('store_id', $store->id)->whereRaw('LOWER(barcode) = ?', [mb_strtolower($bc)]);
-                if ($ignoreProductId) {
-                    $q->where('id', '!=', $ignoreProductId);
-                }
-                if ($q->exists()) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'Barcode «'.$bc.'» sudah dipakai produk lain.',
-                    ]);
-                }
-
-                $qv = ProductVariant::query()->where('store_id', $store->id)->whereRaw('LOWER(barcode) = ?', [mb_strtolower($bc)]);
-                if ($ignoreProductId) {
-                    $qv->where('product_id', '!=', $ignoreProductId);
-                }
-                if ($qv->exists()) {
-                    throw ValidationException::withMessages([
-                        'variants_json' => 'Barcode «'.$bc.'» sudah dipakai varian lain.',
-                    ]);
-                }
-            }
-        }
-    }
-
-    /**
-     * Apotek: setiap batch harus punya tanggal kedaluwarsa yang valid (Fase E2).
-     *
-     * @param  array<int, mixed>  $rows
-     */
-    private function assertPharmacyBatchExpiryRules(Store $store, array $rows): void
-    {
-        if (! PharmacyFeatures::enabled($store)) {
-            return;
-        }
-
-        if ($rows === []) {
-            throw ValidationException::withMessages([
-                'batches_json' => 'Minimal satu batch wajib untuk produk apotek yang melacak stok.',
-            ]);
-        }
-
-        foreach ($rows as $i => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $exp = $row['expiry_date'] ?? null;
-            if ($exp === null || trim((string) $exp) === '') {
-                throw ValidationException::withMessages([
-                    'batches_json' => 'Apotek: tanggal kedaluwarsa (ED) wajib untuk setiap batch (periksa baris #'.($i + 1).').',
-                ]);
-            }
-            try {
-                Carbon::parse((string) $exp);
-            } catch (\Throwable) {
-                throw ValidationException::withMessages([
-                    'batches_json' => 'Tanggal ED tidak valid pada baris batch #'.($i + 1).'.',
-                ]);
-            }
-        }
-    }
-
-    private function replaceProductBatches(Product $product, array $rows): void
-    {
-        $normalized = [];
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $qty = ProductQuantity::normalizeStorageAmount($product, $row['quantity_remaining'] ?? $row['quantity'] ?? 0);
-            $exp = $row['expiry_date'] ?? null;
-            if ($exp === '') {
-                $exp = null;
-            }
-            $code = isset($row['batch_code']) ? mb_substr((string) $row['batch_code'], 0, 120) : null;
-            if ($code === '') {
-                $code = null;
-            }
-            $normalized[] = [
-                'quantity_remaining' => $qty,
-                'expiry_date' => $exp,
-                'batch_code' => $code,
-            ];
-        }
-
-        if ($normalized === []) {
-            throw ValidationException::withMessages([
-                'batches_json' => 'Minimal satu baris batch.',
-            ]);
-        }
-
-        ProductBatch::where('product_id', $product->id)->delete();
-        foreach ($normalized as $r) {
-            ProductBatch::create([
-                'store_id' => $product->store_id,
-                'product_id' => $product->id,
-                'quantity_remaining' => $r['quantity_remaining'],
-                'expiry_date' => $r['expiry_date'],
-                'batch_code' => $r['batch_code'],
-            ]);
-        }
-    }
-
-    /**
-     * Produk yang boleh dipakai sebagai komponen paket (bukan paket lain).
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function bundleCatalogProductsForStore(Store $store, ?Product $excludeProduct): array
-    {
-        $q = $store->products()
-            ->where('is_bundle', false)
-            ->where('is_active', true);
-        if ($excludeProduct) {
-            $q->where('id', '!=', $excludeProduct->id);
-        }
-
-        return $q->with(['variants' => fn ($vq) => $vq->where('is_active', true)->orderBy('sort_order')->orderBy('id')])
-            ->orderBy('name')
-            ->get(['id', 'name', 'has_variants', 'allows_decimal', 'unit'])
-            ->map(fn (Product $p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'has_variants' => (bool) $p->has_variants,
-                'allows_decimal' => (bool) $p->allows_decimal,
-                'unit' => $p->unit,
-                'variants' => $p->variants->map(fn (ProductVariant $v) => [
-                    'id' => $v->id,
-                    'name' => $v->name,
-                ])->values()->all(),
-            ])->values()->all();
-    }
-
-    /**
-     * @param  array<int, mixed>  $rows
-     */
-    private function replaceProductBundleItems(Product $bundleProduct, Store $store, array $rows): void
-    {
-        $normalized = [];
-        $sort = 0;
-
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $cid = (int) ($row['component_product_id'] ?? 0);
-            if ($cid <= 0) {
-                continue;
-            }
-            $vid = null;
-            if (isset($row['component_product_variant_id']) && $row['component_product_variant_id'] !== '' && $row['component_product_variant_id'] !== null) {
-                $vid = (int) $row['component_product_variant_id'];
-            }
-
-            $comp = Product::query()->where('store_id', $store->id)->where('id', $cid)->first();
-            if (! $comp) {
-                throw ValidationException::withMessages([
-                    'bundles_json' => 'Komponen produk tidak ditemukan.',
-                ]);
-            }
-            $qtyNorm = ProductQuantity::normalizeStorageAmount($comp, $row['quantity'] ?? 1);
-            if (ProductQuantity::cmp($qtyNorm, '0.0000') <= 0) {
-                throw ValidationException::withMessages([
-                    'bundles_json' => 'Kuantitas komponen «'.$comp->name.'» harus lebih dari nol.',
-                ]);
-            }
-
-            $this->assertBundleComponentPairValid($store, $bundleProduct, $comp, $vid);
-
-            $normalized[] = [
-                'component_product_id' => $cid,
-                'component_product_variant_id' => $vid,
-                'quantity' => $qtyNorm,
-                'sort_order' => $sort,
-            ];
-            $sort++;
-        }
-
-        if ($normalized === []) {
-            throw ValidationException::withMessages([
-                'bundles_json' => 'Minimal satu komponen paket dengan produk valid.',
-            ]);
-        }
-
-        ProductBundleItem::where('bundle_product_id', $bundleProduct->id)->delete();
-
-        foreach ($normalized as $r) {
-            ProductBundleItem::create([
-                'bundle_product_id' => $bundleProduct->id,
-                'component_product_id' => $r['component_product_id'],
-                'component_product_variant_id' => $r['component_product_variant_id'],
-                'quantity' => $r['quantity'],
-                'sort_order' => $r['sort_order'],
-            ]);
-        }
-    }
-
-    private function assertBundleComponentPairValid(Store $store, Product $bundleProduct, Product $component, ?int $variantId): void
-    {
-        if ($component->id === $bundleProduct->id) {
-            throw ValidationException::withMessages([
-                'bundles_json' => 'Komponen tidak boleh sama dengan produk paket itu sendiri.',
-            ]);
-        }
-        if ($component->is_bundle) {
-            throw ValidationException::withMessages([
-                'bundles_json' => 'Komponen «'.$component->name.'» adalah paket — tidak bisa dipakai sebagai isi paket.',
-            ]);
-        }
-        if ($component->has_variants) {
-            if (! $variantId) {
-                throw ValidationException::withMessages([
-                    'bundles_json' => 'Pilih varian untuk komponen «'.$component->name.'».',
-                ]);
-            }
-            $v = ProductVariant::query()
-                ->where('id', $variantId)
-                ->where('product_id', $component->id)
-                ->where('store_id', $store->id)
-                ->where('is_active', true)
-                ->first();
-            if (! $v) {
-                throw ValidationException::withMessages([
-                    'bundles_json' => 'Varian komponen «'.$component->name.'» tidak valid.',
-                ]);
-            }
-        } elseif ($variantId) {
-            throw ValidationException::withMessages([
-                'bundles_json' => 'Komponen «'.$component->name.'» tidak memakai varian.',
-            ]);
-        }
-    }
-
-    /**
-     * @return array<int, mixed>|null
-     */
-    private function decodeBundlesJson(?string $raw): ?array
-    {
-        if ($raw === null || trim((string) $raw) === '') {
-            return null;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw ValidationException::withMessages([
-                'bundles_json' => 'Format data paket tidak valid (JSON).',
-            ]);
-        }
-
-        return $decoded;
-    }
-
-    /**
-     * Produk aktif yang boleh dikonsumsi ketika produk jual terjual.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function saleConsumptionCatalogForStore(Store $store, ?Product $excludeProduct): array
-    {
-        $query = $store->products()
-            ->where('is_active', true)
-            ->where('track_stock', true)
-            ->whereIn('inventory_type', [InventoryType::RAW_MATERIAL, InventoryType::PRODUCTION_OUTPUT, InventoryType::PACKAGING]);
-
-        if ($excludeProduct) {
-            $query->whereKeyNot($excludeProduct->id);
-        }
-
-        return $query->orderBy('name')
-            ->get(['id', 'name', 'sku', 'inventory_type', 'base_unit', 'average_cost', 'cost_price', 'stock_quantity'])
-            ->map(fn (Product $component) => [
-                'id' => $component->id,
-                'name' => $component->name,
-                'sku' => $component->sku,
-                'inventory_type' => $component->inventoryType(),
-                'base_unit' => $component->baseUnit(),
-                'average_cost' => $component->currentAverageCost(),
-                'stock_quantity' => $component->stock_quantity,
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @return array<int, mixed>|null
-     */
-    private function decodeSaleConsumptionsJson(?string $raw): ?array
-    {
-        if ($raw === null || trim($raw) === '') {
-            return null;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw ValidationException::withMessages([
-                'sale_consumptions_json' => 'Format konsumsi saat penjualan tidak valid (JSON).',
-            ]);
-        }
-
-        return $decoded;
-    }
-
-    /**
-     * @param  array<int, mixed>  $rows
-     * @return list<array<string, mixed>>
-     */
-    private function normalizeSaleConsumptions(Product $target, Store $store, array $rows): array
-    {
-        if ($rows === []) {
-            return [];
-        }
-
-        if ($target->inventoryType() !== InventoryType::SELLABLE || $target->is_bundle) {
-            throw ValidationException::withMessages([
-                'sale_consumptions_json' => 'Konsumsi saat penjualan hanya dapat diatur untuk produk jual non-paket.',
-            ]);
-        }
-
-        $normalized = [];
-        $duplicates = [];
-
-        foreach ($rows as $index => $row) {
-            if (! is_array($row)) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Baris konsumsi #'.($index + 1).' tidak valid.',
-                ]);
-            }
-
-            $componentId = (int) ($row['component_product_id'] ?? 0);
-            $component = Product::query()
-                ->where('store_id', $store->id)
-                ->whereKey($componentId)
-                ->where('is_active', true)
-                ->where('track_stock', true)
-                ->whereIn('inventory_type', [InventoryType::RAW_MATERIAL, InventoryType::PRODUCTION_OUTPUT, InventoryType::PACKAGING])
-                ->first();
-
-            if (! $component || ($target->id && (int) $component->id === (int) $target->id)) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Komponen pada baris #'.($index + 1).' tidak valid untuk toko ini.',
-                ]);
-            }
-
-            $variantId = isset($row['product_variant_id']) && $row['product_variant_id'] !== ''
-                ? (int) $row['product_variant_id']
-                : null;
-
-            if ($target->has_variants) {
-                // null = berlaku untuk semua varian, angka = varian spesifik
-                if ($variantId !== null) {
-                    $variant = ProductVariant::query()
-                        ->whereKey($variantId)
-                        ->where('product_id', $target->id)
-                        ->where('store_id', $store->id)
-                        ->where('is_active', true)
-                        ->first();
-                    if (! $variant) {
-                        throw ValidationException::withMessages([
-                            'sale_consumptions_json' => 'Pilih varian aktif yang valid pada baris konsumsi #'.($index + 1).'.',
-                        ]);
-                    }
-                }
-            } elseif ($variantId !== null) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Produk tanpa varian tidak boleh memiliki target varian.',
-                ]);
-            }
-
-            $quantity = $row['quantity'] ?? null;
-            if (! is_numeric($quantity) || bccomp((string) $quantity, '0', 4) <= 0) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Kuantitas konsumsi pada baris #'.($index + 1).' harus lebih dari nol.',
-                ]);
-            }
-
-            $inputUnit = trim((string) ($row['input_unit'] ?? $row['base_unit'] ?? ''));
-            if (! BaseUnit::isConvertible($inputUnit, $component->baseUnit())) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Satuan konsumsi «'.$inputUnit.'» tidak sesuai dengan komponen «'.$component->name.'».',
-                ]);
-            }
-
-            $duplicateKey = ($variantId ?? 'product').':'.$component->id;
-            if (isset($duplicates[$duplicateKey])) {
-                throw ValidationException::withMessages([
-                    'sale_consumptions_json' => 'Komponen «'.$component->name.'» duplikat untuk target produk atau varian yang sama.',
-                ]);
-            }
-            $duplicates[$duplicateKey] = true;
-
-            $normalized[] = [
-                'product_variant_id' => $variantId,
-                'component_product_id' => $component->id,
-                'quantity' => BaseUnit::toBaseQuantity($quantity, $inputUnit, $component->baseUnit()),
-                'base_unit' => $component->baseUnit(),
-                'sort_order' => count($normalized),
-                'component_inventory_type' => $component->inventoryType(),
-            ];
-        }
-
-        return $normalized;
-    }
-
-    /** @param list<array<string, mixed>> $rows */
-    private function replaceSaleConsumptions(Product $product, array $rows): void
-    {
-        $product->saleConsumptions()->delete();
-
-        foreach ($rows as $row) {
-            ProductSaleConsumption::create([
-                'store_id' => $product->store_id,
-                'product_id' => $product->id,
-                'product_variant_id' => $row['product_variant_id'],
-                'component_product_id' => $row['component_product_id'],
-                'quantity' => $row['quantity'],
-                'base_unit' => $row['base_unit'],
-                'sort_order' => $row['sort_order'],
-            ]);
-        }
-    }
-
-    /** @param list<array<string, mixed>> $rows */
-    private function hasProductionOutputConsumption(array $rows): bool
-    {
-        foreach ($rows as $row) {
-            if (($row['component_inventory_type'] ?? null) === InventoryType::PRODUCTION_OUTPUT) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * @return array<string, mixed>
      */
     private function pharmacyValidationRules(Store $store): array
@@ -2333,35 +1612,6 @@ class ProductController extends Controller
     }
 
     /**
-     * Kategori produk untuk toko — query langsung ke model (tetap jalan jika VPS belum deploy relasi Store::productCategories()).
-     *
-     * @return Builder<ProductCategory>
-     */
-    private function productCategoriesQuery(Store $store): Builder
-    {
-        return ProductCategory::query()->where('store_id', $store->id);
-    }
-
-    /** Izin kategori: sama dengan ProductCategoryPolicy (inline agar tidak bergantung file Policy di VPS). */
-    private function authorizeInventoryProductCategoriesAccess(): void
-    {
-        $user = auth()->user();
-        abort_unless($user && $user->store_id !== null, 403, 'Akses ditolak.');
-    }
-
-    private function authorizeProductCategoryForUserStore(ProductCategory $productCategory): void
-    {
-        $user = auth()->user();
-        abort_unless(
-            $user
-                && $user->store_id !== null
-                && (int) $user->store_id === (int) $productCategory->store_id,
-            403,
-            'Akses ditolak.',
-        );
-    }
-
-    /**
      * Paket Starter: produk baru tanpa desimal/varian/bundel. Saat edit, pertahankan nilai di DB.
      */
     private function lockProductRetailOptionsForPlan(Store $store, ?Product $existing, bool &$allowsDecimal, bool &$hasVariants, bool &$isBundle): void
@@ -2379,199 +1629,5 @@ class ProductController extends Controller
         $allowsDecimal = (bool) $existing->allows_decimal;
         $hasVariants = (bool) $existing->has_variants;
         $isBundle = (bool) $existing->is_bundle;
-    }
-
-    /** Kategori produk — di ProductController agar satu file ikut deploy VPS (hindari class terpisah hilang). */
-    public function productCategoriesIndex()
-    {
-        $user = auth()->user();
-        $store = $user->store;
-
-        if (! $store) {
-            return redirect()->route('stores.create')
-                ->with('error', 'Anda perlu membuat toko terlebih dahulu.');
-        }
-
-        $this->authorizeInventoryProductCategoriesAccess();
-
-        $categories = $this->productCategoriesQuery($store)
-            ->withCount('products')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
-
-        return Inertia::render('ProductCategories/Index', [
-            'categories' => $categories,
-            'store' => [
-                'id' => $store->id,
-                'name' => $store->name,
-            ],
-        ]);
-    }
-
-    public function productCategoriesStore(Request $request)
-    {
-        $user = auth()->user();
-        $store = $user->store;
-
-        if (! $store) {
-            return redirect()->route('stores.create')
-                ->with('error', 'Anda perlu membuat toko terlebih dahulu.');
-        }
-
-        $this->authorizeInventoryProductCategoriesAccess();
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('product_categories', 'name')->where('store_id', $store->id)],
-            'sort_order' => 'nullable|integer|min:0|max:65535',
-        ], [
-            'name.unique' => 'Kategori dengan nama ini sudah ada.',
-        ]);
-
-        ProductCategory::query()->create([
-            'store_id' => $store->id,
-            'name' => trim($validated['name']),
-            // Tanpa urutan: taruh di paling akhir.
-            'sort_order' => isset($validated['sort_order'])
-                ? (int) $validated['sort_order']
-                : $this->nextCategorySortOrder($store),
-        ]);
-
-        return redirect()->route('product-categories.index')
-            ->with('success', 'Kategori berhasil ditambahkan.');
-    }
-
-    /** Buat kategori via popup halaman tambah produk — balas JSON agar tetap di halaman. */
-    public function productCategoriesQuickStore(Request $request)
-    {
-        $user = auth()->user();
-        $store = $user->store;
-
-        if (! $store) {
-            return response()->json(['message' => 'Anda perlu membuat toko terlebih dahulu.'], 400);
-        }
-
-        $this->authorizeInventoryProductCategoriesAccess();
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-        ]);
-
-        $name = trim($validated['name']);
-
-        // Cegah duplikat (unique store_id+name) — jika sudah ada, kembalikan kategori itu.
-        $existing = ProductCategory::query()
-            ->where('store_id', $store->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
-            ->first();
-
-        if ($existing) {
-            return response()->json([
-                'id' => $existing->id,
-                'name' => $existing->name,
-            ]);
-        }
-
-        $category = ProductCategory::query()->create([
-            'store_id' => $store->id,
-            'name' => $name,
-            'sort_order' => $this->nextCategorySortOrder($store),
-        ]);
-
-        return response()->json([
-            'id' => $category->id,
-            'name' => $category->name,
-        ]);
-    }
-
-    public function productCategoriesUpdate(Request $request, ProductCategory $productCategory)
-    {
-        $this->authorizeProductCategoryForUserStore($productCategory);
-
-        $validated = $request->validate([
-            'name' => [
-                'required', 'string', 'max:100',
-                Rule::unique('product_categories', 'name')
-                    ->where('store_id', $productCategory->store_id)
-                    ->ignore($productCategory->id),
-            ],
-            'sort_order' => 'nullable|integer|min:0|max:65535',
-        ], [
-            'name.unique' => 'Kategori dengan nama ini sudah ada.',
-        ]);
-
-        $oldName = $productCategory->name;
-        $productCategory->update([
-            'name' => trim($validated['name']),
-            'sort_order' => (int) ($validated['sort_order'] ?? $productCategory->sort_order),
-        ]);
-
-        if ($oldName !== $productCategory->name) {
-            Product::query()
-                ->where('product_category_id', $productCategory->id)
-                ->update(['category' => $productCategory->name]);
-        }
-
-        return redirect()->route('product-categories.index')
-            ->with('success', 'Kategori diperbarui.');
-    }
-
-    public function productCategoriesDestroy(Request $request, ProductCategory $productCategory)
-    {
-        $this->authorizeProductCategoryForUserStore($productCategory);
-
-        // Opsional: pindahkan produknya ke kategori lain di toko yang sama.
-        $moveTo = null;
-        if ($request->filled('move_to')) {
-            $moveTo = ProductCategory::query()
-                ->where('store_id', $productCategory->store_id)
-                ->whereKeyNot($productCategory->id)
-                ->find((int) $request->input('move_to'));
-            abort_if(! $moveTo, 422, 'Kategori tujuan tidak ditemukan.');
-        }
-
-        $moved = Product::query()
-            ->where('product_category_id', $productCategory->id)
-            ->update([
-                'product_category_id' => $moveTo?->id,
-                'category' => $moveTo?->name,
-            ]);
-
-        $productCategory->delete();
-        Cache::forget(CacheKeys::productCategories((int) $productCategory->store_id));
-
-        return redirect()->route('product-categories.index')
-            ->with('success', $moveTo && $moved > 0
-                ? "Kategori dihapus. {$moved} produk dipindah ke «{$moveTo->name}»."
-                : 'Kategori dihapus.');
-    }
-
-    /**
-     * Simpan urutan kategori hasil geser (daftar id dari atas ke bawah).
-     */
-    public function productCategoriesReorder(Request $request): RedirectResponse
-    {
-        $store = $request->user()->store;
-        abort_if(! $store, 404);
-        $this->authorizeInventoryProductCategoriesAccess();
-
-        $ids = $request->validate(['ids' => 'required|array|max:500', 'ids.*' => 'integer'])['ids'];
-
-        $owned = ProductCategory::query()->where('store_id', $store->id)->whereIn('id', $ids)->pluck('id')->all();
-        $position = 0;
-        foreach ($ids as $id) {
-            if (! in_array((int) $id, $owned, true)) {
-                continue;
-            }
-            $position += 10;
-            ProductCategory::query()->whereKey($id)->update(['sort_order' => $position]);
-        }
-
-        return back();
-    }
-
-    private function nextCategorySortOrder(Store $store): int
-    {
-        return (int) ProductCategory::query()->where('store_id', $store->id)->max('sort_order') + 10;
     }
 }
