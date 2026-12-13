@@ -35,6 +35,17 @@ class CustomerDisplay
 
     public const MAX_ITEMS = 150;
 
+    /**
+     * Tata letak saat ada belanjaan (saat kasir kosong selalu banner layar penuh):
+     *  - minimarket  : promo besar di kiri, belanjaan + total di kanan;
+     *  - minimarket2 : dua gambar promo bertumpuk di kiri, belanjaan + total di kanan;
+     *  - klasik      : belanjaan di kiri, total + banner kecil di kanan;
+     *  - fokus       : belanjaan di kiri, total di kanan, tanpa banner.
+     */
+    public const LAYOUTS = ['minimarket', 'minimarket2', 'klasik', 'fokus'];
+
+    public const DEFAULT_LAYOUT = 'minimarket';
+
     /** Layar dianggap terhubung bila mengambil data dalam rentang ini (detik). */
     public const PRESENCE_SECONDS = 30;
 
@@ -127,6 +138,7 @@ class CustomerDisplay
             'thanks' => self::text($s['customer_display_thanks'] ?? null, self::DEFAULT_THANKS),
             'banner_urls' => array_column(self::banners($store), 'url'),
             'banner_seconds' => self::bannerSeconds($s),
+            'layout' => self::layout($s),
             'accent_color' => self::color($s),
             'qris_image_url' => ($s['customer_display_show_qris'] ?? true) ? self::qrisImageUrl($store) : null,
             'currency' => $store->currency ?: 'IDR',
@@ -153,6 +165,7 @@ class CustomerDisplay
             'default_thanks' => self::DEFAULT_THANKS,
             'banners' => self::banners($store),
             'banner_seconds' => self::bannerSeconds($s),
+            'layout' => self::layout($s),
             'accent_color' => self::color($s),
             'show_qris' => (bool) ($s['customer_display_show_qris'] ?? true),
             'has_qris_image' => self::qrisImageUrl($store) !== null,
@@ -204,6 +217,7 @@ class CustomerDisplay
             'tagline' => 'nullable|string|max:90',
             'thanks' => 'nullable|string|max:60',
             'banner_seconds' => 'required|integer|min:3|max:60',
+            'layout' => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::LAYOUTS)],
             'accent_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'show_qris' => 'nullable|boolean',
             'banners' => 'nullable|array|max:'.self::MAX_BANNERS,
@@ -212,6 +226,7 @@ class CustomerDisplay
             'remove_banners.*' => 'string|max:150',
         ], [
             'accent_color.regex' => 'Warna tidak dikenali. Pilih lagi warnanya.',
+            'layout.in' => 'Tata letak tidak dikenali. Pilih lagi tata letaknya.',
             'banner_seconds.min' => 'Pergantian banner paling cepat 3 detik.',
             'banner_seconds.max' => 'Pergantian banner paling lama 60 detik.',
             'banners.max' => 'Banner paling banyak '.self::MAX_BANNERS.' gambar.',
@@ -248,6 +263,9 @@ class CustomerDisplay
         }
 
         $settings['customer_display_banner_seconds'] = (int) $request->input('banner_seconds');
+        if ($request->filled('layout')) {
+            $settings['customer_display_layout'] = (string) $request->input('layout');
+        }
         $settings['customer_display_show_qris'] = $request->boolean('show_qris', true);
 
         foreach (['welcome', 'tagline', 'thanks'] as $field) {
@@ -411,6 +429,14 @@ class CustomerDisplay
     private static function bannerSeconds(array $settings): int
     {
         return max(3, min(60, (int) ($settings['customer_display_banner_seconds'] ?? 6)));
+    }
+
+    /** @param  array<string, mixed>  $settings */
+    private static function layout(array $settings): string
+    {
+        $layout = $settings['customer_display_layout'] ?? null;
+
+        return in_array($layout, self::LAYOUTS, true) ? $layout : self::DEFAULT_LAYOUT;
     }
 
     /** @param  array<string, mixed>  $settings */

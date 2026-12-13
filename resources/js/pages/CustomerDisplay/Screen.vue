@@ -4,7 +4,8 @@
  *
  * Empat tampilan mengikuti keadaan kasir:
  *  - idle     → banner promo layar penuh + sambutan;
- *  - cart     → daftar belanja + rincian total (+ banner kecil);
+ *  - cart     → daftar belanja + rincian total, susunannya mengikuti tata letak pilihan toko
+ *               (gaya minimarket: promo di kiri, belanjaan di kanan);
  *  - payment  → total yang harus dibayar, uang diterima, kembalian, atau QRIS;
  *  - paid     → ucapan terima kasih + kembalian, lalu kembali ke banner.
  *
@@ -25,6 +26,7 @@ interface ScreenConfig {
     thanks: string;
     banner_urls: string[];
     banner_seconds: number;
+    layout: string;
     accent_color: string | null;
     qris_image_url: string | null;
     currency: string;
@@ -112,11 +114,32 @@ const payable = computed(() => (totals.value.deposit > 0 ? totals.value.due : to
 const itemCount = computed(() => state.value.item_count || state.value.items.reduce((sum, item) => sum + item.qty, 0));
 const isCash = computed(() => state.value.payment.method === 'cash');
 /** Di POS, QRIS dipilih lewat metode E-Wallet. */
-const showQris = computed(() => view.value === 'payment' && ['qris', 'ewallet'].includes(state.value.payment.method) && !!props.config?.qris_image_url);
+const showQris = computed(
+    () => view.value === 'payment' && ['qris', 'ewallet'].includes(state.value.payment.method) && !!props.config?.qris_image_url,
+);
 
 // ── Banner ──
 const banners = computed(() => props.config?.banner_urls ?? []);
 const bannerIndex = ref(0);
+
+// ── Tata letak saat ada belanjaan ──
+type Layout = 'minimarket' | 'minimarket2' | 'klasik' | 'fokus';
+const LAYOUTS: Layout[] = ['minimarket', 'minimarket2', 'klasik', 'fokus'];
+/** Pratinjau di halaman pengaturan boleh mencoba tata letak yang belum disimpan (?layout=). */
+const layoutOverride = demo ? query.get('layout') : null;
+const layout = computed<Layout>(() => {
+    const want = (layoutOverride ?? props.config?.layout ?? '') as Layout;
+    return LAYOUTS.includes(want) ? want : 'minimarket';
+});
+/** Gaya minimarket: panel promo besar di kiri, belanjaan + total di kanan. */
+const promoPane = computed(() => layout.value === 'minimarket' || layout.value === 'minimarket2');
+/** Dua gambar sekaligus butuh minimal dua banner; kalau kurang, tampil satu gambar besar. */
+const twoUp = computed(() => layout.value === 'minimarket2' && banners.value.length >= 2);
+/** Pasangan gambar berganti bersamaan: (0,1) → (2,3) → … berputar. */
+const pair = computed(() => {
+    const n = banners.value.length || 1;
+    return [(bannerIndex.value * 2) % n, (bannerIndex.value * 2 + 1) % n];
+});
 let bannerTimer: ReturnType<typeof setInterval> | null = null;
 
 // ── Daftar belanja: gulir ke item terbaru + sorot baris yang berubah ──
@@ -200,7 +223,11 @@ function runDemo() {
         line('Croissant Mentega', '', 1, 22000, 3000),
         line('Matcha Latte', 'Panas · Oat milk', 1, 32000),
     ];
-    const make = (phase: CustomerDisplayState['phase'], count: number, payment = { method: '', label: '', paid: 0, change: 0 }): CustomerDisplayState => {
+    const make = (
+        phase: CustomerDisplayState['phase'],
+        count: number,
+        payment = { method: '', label: '', paid: 0, change: 0 },
+    ): CustomerDisplayState => {
         const items = lines.slice(0, count);
         const subtotal = items.reduce((sum, item) => sum + item.total + item.discount, 0);
         const discount = items.reduce((sum, item) => sum + item.discount, 0);
@@ -223,7 +250,10 @@ function runDemo() {
         [1600, () => make('cart', 2)],
         [2600, () => make('cart', 3)],
         [3200, () => make('payment', 3, { method: 'cash', label: 'Tunai', paid: 150000, change: 150000 - make('cart', 3).totals.total })],
-        [PAID_SECONDS * 1000 + 300, () => make('paid', 3, { method: 'cash', label: 'Tunai', paid: 150000, change: 150000 - make('cart', 3).totals.total })],
+        [
+            PAID_SECONDS * 1000 + 300,
+            () => make('paid', 3, { method: 'cash', label: 'Tunai', paid: 150000, change: 150000 - make('cart', 3).totals.total }),
+        ],
     ];
     let i = 0;
     const next = () => {
@@ -371,76 +401,136 @@ onUnmounted(() => {
 
         <!-- ═══ CART / PAYMENT: daftar belanja + total ═══ -->
         <Transition name="cd-fade">
-            <section v-if="view === 'cart' || view === 'payment'" key="order" class="cd-order">
-                <div class="cd-list-pane">
-                    <header class="cd-list-head">
-                        <img v-if="config.logo_url" :src="config.logo_url" alt="" class="cd-head-logo" />
-                        <div class="cd-head-text">
-                            <p class="cd-head-store">{{ config.store_name }}</p>
-                            <p class="cd-head-sub">{{ state.customer ? `Pesanan ${state.customer}` : 'Pesanan Anda' }}</p>
+            <section v-if="view === 'cart' || view === 'payment'" key="order" class="cd-order" :class="`cd-layout-${layout}`" :data-layout="layout">
+                <!-- Panel promo (gaya minimarket): gambar besar di kiri -->
+                <div v-if="promoPane" class="cd-promo" data-testid="cd-promo">
+                    <div v-if="showQris" class="cd-promo-qris">
+                        <img :src="config.qris_image_url ?? ''" alt="Kode QRIS toko" />
+                        <p class="cd-promo-qris-title">Pindai kode QRIS untuk membayar</p>
+                        <p class="cd-promo-qris-amount">{{ money(payable) }}</p>
+                    </div>
+                    <div v-else-if="twoUp" class="cd-promo-two">
+                        <div v-for="(active, slot) in pair" :key="slot" class="cd-promo-tile">
+                            <img
+                                v-for="(url, i) in banners"
+                                :key="url"
+                                :src="url"
+                                alt=""
+                                class="cd-slide"
+                                :class="{ 'cd-slide-on': i === active }"
+                                draggable="false"
+                            />
                         </div>
-                        <span class="cd-count"><ShoppingBag class="cd-count-icon" />{{ qty(itemCount) }} item</span>
-                    </header>
-
-                    <TransitionGroup ref="listRef" tag="ul" name="cd-row" class="cd-list">
-                        <li
-                            v-for="(item, i) in state.items"
-                            :key="`${i}-${item.name}-${item.detail}`"
-                            class="cd-row"
-                            :class="{ 'cd-row-flash': i === flash }"
-                        >
-                            <span class="cd-row-qty">{{ qty(item.qty) }}<small v-if="item.unit">{{ item.unit }}</small><small v-else>×</small></span>
-                            <span class="cd-row-main">
-                                <span class="cd-row-name">{{ item.name }}</span>
-                                <span v-if="item.detail" class="cd-row-detail">{{ item.detail }}</span>
-                                <span v-if="item.discount > 0" class="cd-row-save">Hemat {{ money(item.discount) }}</span>
-                            </span>
-                            <span class="cd-row-total">{{ money(item.total) }}</span>
-                        </li>
-                    </TransitionGroup>
-                </div>
-
-                <aside class="cd-sum-pane">
-                    <div v-if="breakdown.length" class="cd-breakdown">
-                        <p v-for="row in breakdown" :key="row.label" class="cd-break-row" :class="{ 'cd-break-minus': row.minus }">
-                            <span>{{ row.label }}</span><span>{{ row.value }}</span>
-                        </p>
                     </div>
-
-                    <div class="cd-total">
-                        <p class="cd-total-label">{{ view === 'payment' ? 'Total bayar' : 'Total' }}</p>
-                        <p class="cd-total-value" :class="{ 'cd-bump': totalBump }" data-testid="cd-total">{{ money(payable) }}</p>
-                    </div>
-
-                    <!-- Pembayaran -->
-                    <div v-if="view === 'payment'" class="cd-pay">
-                        <p v-if="state.payment.label" class="cd-pay-method">Bayar dengan <strong>{{ state.payment.label }}</strong></p>
-                        <div v-if="showQris" class="cd-qris">
-                            <img :src="config.qris_image_url ?? ''" alt="Kode QRIS toko" />
-                            <p>Pindai kode QRIS untuk membayar</p>
-                        </div>
-                        <!-- Uang diterima baru ditampilkan setelah cukup, supaya ketikan kasir tidak ikut berkedip di layar. -->
-                        <template v-else-if="isCash && payable > 0 && state.payment.paid >= payable">
-                            <p class="cd-pay-row"><span>Uang diterima</span><span>{{ money(state.payment.paid) }}</span></p>
-                            <p class="cd-pay-row cd-pay-change">
-                                <span>Kembalian</span><span data-testid="cd-change">{{ money(state.payment.change) }}</span>
-                            </p>
-                        </template>
-                    </div>
-
-                    <!-- Banner kecil saat belanja berlangsung -->
-                    <div v-else-if="banners.length" class="cd-mini">
+                    <template v-else-if="banners.length">
+                        <!-- Gambar tampil utuh; sisanya diisi salinan buram supaya tidak ada bidang kosong. -->
                         <img
                             v-for="(url, i) in banners"
-                            :key="url"
+                            :key="`b-${url}`"
                             :src="url"
                             alt=""
-                            class="cd-slide"
+                            class="cd-slide cd-slide-blur"
                             :class="{ 'cd-slide-on': i === bannerIndex }"
                             draggable="false"
                         />
+                        <img
+                            v-for="(url, i) in banners"
+                            :key="`f-${url}`"
+                            :src="url"
+                            alt=""
+                            class="cd-slide cd-slide-fit"
+                            :class="{ 'cd-slide-on': i === bannerIndex }"
+                            draggable="false"
+                        />
+                    </template>
+                    <div v-else class="cd-promo-brand">
+                        <img v-if="config.logo_url" :src="config.logo_url" alt="" class="cd-hero-logo" />
+                        <p class="cd-hero-welcome">{{ config.welcome }}</p>
+                        <p class="cd-promo-brand-store">{{ config.store_name }}</p>
+                        <p v-if="config.tagline" class="cd-hero-tagline">{{ config.tagline }}</p>
                     </div>
-                </aside>
+                </div>
+
+                <div class="cd-side">
+                    <div class="cd-list-pane">
+                        <header class="cd-list-head">
+                            <img v-if="config.logo_url" :src="config.logo_url" alt="" class="cd-head-logo" />
+                            <div class="cd-head-text">
+                                <p class="cd-head-store">{{ config.store_name }}</p>
+                                <p class="cd-head-sub">{{ state.customer ? `Pesanan ${state.customer}` : 'Pesanan Anda' }}</p>
+                            </div>
+                            <span class="cd-count"><ShoppingBag class="cd-count-icon" />{{ qty(itemCount) }} item</span>
+                        </header>
+
+                        <TransitionGroup ref="listRef" tag="ul" name="cd-row" class="cd-list">
+                            <li
+                                v-for="(item, i) in state.items"
+                                :key="`${i}-${item.name}-${item.detail}`"
+                                class="cd-row"
+                                :class="{ 'cd-row-flash': i === flash }"
+                            >
+                                <span class="cd-row-qty"
+                                    >{{ qty(item.qty) }}<small v-if="item.unit">{{ item.unit }}</small
+                                    ><small v-else>×</small></span
+                                >
+                                <span class="cd-row-main">
+                                    <span class="cd-row-name">{{ item.name }}</span>
+                                    <span v-if="item.detail" class="cd-row-detail">{{ item.detail }}</span>
+                                    <span v-if="item.discount > 0" class="cd-row-save">Hemat {{ money(item.discount) }}</span>
+                                </span>
+                                <span class="cd-row-total">{{ money(item.total) }}</span>
+                            </li>
+                        </TransitionGroup>
+                    </div>
+
+                    <aside class="cd-sum-pane">
+                        <div v-if="breakdown.length" class="cd-breakdown">
+                            <p v-for="row in breakdown" :key="row.label" class="cd-break-row" :class="{ 'cd-break-minus': row.minus }">
+                                <span>{{ row.label }}</span
+                                ><span>{{ row.value }}</span>
+                            </p>
+                        </div>
+
+                        <div class="cd-total">
+                            <p class="cd-total-label">{{ view === 'payment' ? 'Total bayar' : 'Total' }}</p>
+                            <p class="cd-total-value" :class="{ 'cd-bump': totalBump }" data-testid="cd-total">{{ money(payable) }}</p>
+                        </div>
+
+                        <!-- Pembayaran -->
+                        <div v-if="view === 'payment'" class="cd-pay">
+                            <p v-if="state.payment.label" class="cd-pay-method">
+                                Bayar dengan <strong>{{ state.payment.label }}</strong>
+                            </p>
+                            <p v-if="showQris && promoPane" class="cd-pay-hint">Pindai kode QRIS di sebelah kiri layar</p>
+                            <div v-else-if="showQris" class="cd-qris">
+                                <img :src="config.qris_image_url ?? ''" alt="Kode QRIS toko" />
+                                <p>Pindai kode QRIS untuk membayar</p>
+                            </div>
+                            <!-- Uang diterima baru ditampilkan setelah cukup, supaya ketikan kasir tidak ikut berkedip di layar. -->
+                            <template v-else-if="isCash && payable > 0 && state.payment.paid >= payable">
+                                <p class="cd-pay-row">
+                                    <span>Uang diterima</span><span>{{ money(state.payment.paid) }}</span>
+                                </p>
+                                <p class="cd-pay-row cd-pay-change">
+                                    <span>Kembalian</span><span data-testid="cd-change">{{ money(state.payment.change) }}</span>
+                                </p>
+                            </template>
+                        </div>
+
+                        <!-- Banner kecil saat belanja berlangsung (tata letak klasik) -->
+                        <div v-else-if="layout === 'klasik' && banners.length" class="cd-mini">
+                            <img
+                                v-for="(url, i) in banners"
+                                :key="url"
+                                :src="url"
+                                alt=""
+                                class="cd-slide"
+                                :class="{ 'cd-slide-on': i === bannerIndex }"
+                                draggable="false"
+                            />
+                        </div>
+                    </aside>
+                </div>
             </section>
         </Transition>
 
@@ -451,12 +541,20 @@ onUnmounted(() => {
                 <p class="cd-paid-title">Pembayaran berhasil</p>
                 <p class="cd-paid-thanks">{{ config.thanks }}</p>
                 <div class="cd-paid-box">
-                    <p class="cd-paid-row"><span>Total belanja</span><span>{{ money(payable) }}</span></p>
+                    <p class="cd-paid-row">
+                        <span>Total belanja</span><span>{{ money(payable) }}</span>
+                    </p>
                     <template v-if="isCash && state.payment.paid > 0">
-                        <p class="cd-paid-row"><span>Uang diterima</span><span>{{ money(state.payment.paid) }}</span></p>
-                        <p class="cd-paid-row cd-paid-change"><span>Kembalian</span><span>{{ money(state.payment.change) }}</span></p>
+                        <p class="cd-paid-row">
+                            <span>Uang diterima</span><span>{{ money(state.payment.paid) }}</span>
+                        </p>
+                        <p class="cd-paid-row cd-paid-change">
+                            <span>Kembalian</span><span>{{ money(state.payment.change) }}</span>
+                        </p>
                     </template>
-                    <p v-else-if="state.payment.label" class="cd-paid-row"><span>Metode</span><span>{{ state.payment.label }}</span></p>
+                    <p v-else-if="state.payment.label" class="cd-paid-row">
+                        <span>Metode</span><span>{{ state.payment.label }}</span>
+                    </p>
                 </div>
                 <p class="cd-paid-store">{{ config.store_name }}</p>
             </section>
@@ -682,6 +780,10 @@ onUnmounted(() => {
     inset: 0;
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+/* Klasik/fokus: daftar dan total langsung menjadi dua kolom kisi. */
+.cd-side {
+    display: contents;
 }
 .cd-list-pane {
     display: flex;
@@ -957,6 +1059,178 @@ onUnmounted(() => {
     background: rgba(255, 255, 255, 0.12);
 }
 
+/* ── Gaya minimarket: promo di kiri, belanjaan + total di kanan ── */
+.cd-layout-minimarket,
+.cd-layout-minimarket2 {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.cd-promo {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #0b1020;
+}
+.cd-slide-blur {
+    filter: blur(28px) brightness(0.55);
+    transform: scale(1.18);
+}
+.cd-slide-fit {
+    object-fit: contain;
+}
+.cd-promo-two {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.4vmin;
+    padding: 1.4vmin;
+}
+.cd-promo-tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: 2vmin;
+    background: #111827;
+}
+.cd-promo-brand {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.4vh;
+    padding: 6vh 4vw;
+    text-align: center;
+    color: #fff;
+    background:
+        radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--cd-accent) 70%, #fff) 0%, transparent 46%),
+        radial-gradient(circle at 85% 80%, var(--cd-accent-deep) 0%, transparent 55%),
+        linear-gradient(135deg, var(--cd-accent), var(--cd-accent-deep));
+}
+.cd-promo-brand-store {
+    font-size: clamp(28px, 6.4vmin, 96px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+.cd-promo-qris {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.6vh;
+    padding: 4vh 4vw;
+    background: #fff;
+    text-align: center;
+}
+.cd-promo-qris img {
+    min-height: 0;
+    max-width: 78%;
+    flex: 0 1 68%;
+    object-fit: contain;
+}
+.cd-promo-qris-title {
+    font-size: clamp(16px, 3vmin, 40px);
+    font-weight: 700;
+    color: var(--cd-muted);
+}
+.cd-promo-qris-amount {
+    font-size: clamp(28px, 6.4vmin, 96px);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--cd-accent-deep);
+}
+.cd-pay-hint {
+    border-radius: 1.6vmin;
+    background: rgba(255, 255, 255, 0.16);
+    padding: 1.2vh 1.2vw;
+    font-size: clamp(13px, 2.2vmin, 28px);
+    font-weight: 700;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-side {
+    z-index: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    background: #f8fafc;
+    box-shadow: -1vmin 0 3vmin rgba(2, 6, 23, 0.22);
+}
+/* Kolom kanan lebih sempit: huruf sedikit dikecilkan supaya nama barang tidak cepat terpotong. */
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-list-pane {
+    flex: 1;
+    padding: 2.4vh 1.6vw 0.6vh;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-list-head {
+    gap: 1vw;
+    padding-bottom: 1.6vh;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-head-logo {
+    width: clamp(34px, 5.6vmin, 64px);
+    height: clamp(34px, 5.6vmin, 64px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-head-store {
+    font-size: clamp(12px, 1.7vmin, 22px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-head-sub {
+    font-size: clamp(18px, 3vmin, 40px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-count {
+    padding: 0.8vmin 1.5vmin;
+    font-size: clamp(12px, 1.8vmin, 24px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-row {
+    gap: 1vw;
+    padding: 1.3vh 0.5vw;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-row-qty {
+    min-width: 2.9em;
+    font-size: clamp(14px, 2.3vmin, 30px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) :is(.cd-row-name, .cd-row-total) {
+    font-size: clamp(15px, 2.5vmin, 34px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-row-detail {
+    font-size: clamp(11px, 1.7vmin, 22px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-sum-pane {
+    flex: none;
+    gap: 1.4vh;
+    padding: 2vh 1.6vw 2.2vh;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-breakdown {
+    gap: 0.7vh;
+    padding-bottom: 1.4vh;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-break-row {
+    font-size: clamp(13px, 2vmin, 26px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-total-label {
+    font-size: clamp(12px, 2vmin, 26px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-total-value {
+    font-size: clamp(30px, 6.6vmin, 96px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-pay {
+    flex: none;
+    gap: 1vh;
+    padding-top: 1.4vh;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) :is(.cd-pay-method, .cd-pay-row) {
+    font-size: clamp(14px, 2.3vmin, 30px);
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-pay-change {
+    margin-top: 0.4vh;
+    padding: 1.4vh 1.2vw;
+}
+:is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-pay-change span:last-child {
+    font-size: clamp(22px, 4.6vmin, 68px);
+}
+
 /* ── PAID ── */
 .cd-paid {
     position: absolute;
@@ -1082,6 +1356,19 @@ onUnmounted(() => {
     }
     .cd-qris img {
         max-height: 30vh;
+    }
+    /* Gaya minimarket berdiri: promo di atas, belanjaan di bawah. */
+    .cd-layout-minimarket,
+    .cd-layout-minimarket2 {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 28vh minmax(0, 1fr);
+    }
+    .cd-promo-two {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: none;
+    }
+    :is(.cd-layout-minimarket, .cd-layout-minimarket2) .cd-side {
+        box-shadow: 0 -1vmin 3vmin rgba(2, 6, 23, 0.22);
     }
     .cd-total-value {
         font-size: clamp(34px, 11vmin, 124px);

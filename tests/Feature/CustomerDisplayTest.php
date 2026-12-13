@@ -106,6 +106,26 @@ test('admin menyimpan pengaturan layar pelanggan beserta banner', function () {
         ->and($config['banner_seconds'])->toBe(8);
 });
 
+test('admin memilih tata letak layar dan pilihan yang tidak dikenal ditolak', function () {
+    [$store, $admin] = cdShop();
+
+    // Belum pernah memilih: gaya minimarket (promo kiri, belanjaan kanan).
+    expect(CustomerDisplay::screenConfig($store)['layout'])->toBe('minimarket');
+
+    foreach (CustomerDisplay::LAYOUTS as $layout) {
+        $this->actingAs($admin)->post('/pos/customer-display', cdForm(['layout' => $layout]))->assertSessionHasNoErrors();
+        expect(CustomerDisplay::screenConfig($store->refresh())['layout'])->toBe($layout)
+            ->and(CustomerDisplay::settingsPayload($store)['layout'])->toBe($layout);
+    }
+
+    $this->actingAs($admin)->post('/pos/customer-display', cdForm(['layout' => 'ngawur']))->assertSessionHasErrors('layout');
+    expect(CustomerDisplay::screenConfig($store->refresh())['layout'])->toBe('fokus');
+
+    // Form lama tanpa kolom tata letak tidak mengubah pilihan yang sudah ada.
+    $this->actingAs($admin)->post('/pos/customer-display', cdForm())->assertSessionHasNoErrors();
+    expect(CustomerDisplay::screenConfig($store->refresh())['layout'])->toBe('fokus');
+});
+
 test('banner bisa dihapus dan jumlahnya dibatasi', function () {
     [$store, $admin] = cdShop();
 
