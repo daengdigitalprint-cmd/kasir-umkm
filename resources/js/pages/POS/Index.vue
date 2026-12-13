@@ -4729,7 +4729,7 @@ const sendWhatsAppInvoice = () => {
                                             placeholder="Cari produk, SKU, atau barcode…  (F2)"
                                             :class="[
                                                 'border-gray-300 pl-9 text-sm focus:border-primary/70 focus:ring-primary/70',
-                                                store.pos_show_barcode === true ? 'h-11 lg:h-9' : 'h-9',
+                                                store.pos_show_barcode === true ? 'h-11' : 'h-9',
                                             ]"
                                             @keyup.enter="handleSearchEnter"
                                         />
@@ -4740,7 +4740,7 @@ const sendWhatsAppInvoice = () => {
                                         v-if="store.pos_show_barcode === true"
                                         type="button"
                                         :class="[
-                                            'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3.5 text-sm font-semibold transition-colors lg:h-9',
+                                            'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3.5 text-sm font-semibold transition-colors',
                                             showBarcodeScannerPosCamera
                                                 ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                                                 : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700',
@@ -4763,11 +4763,12 @@ const sendWhatsAppInvoice = () => {
                             </div>
 
                             <!-- Kamera tetap terlihat saat daftar produk digulir: `sticky` di tablet/desktop,
-                                         `fixed` di ponsel (lihat updatePosCameraPin). -->
+                                         `fixed` di ponsel (lihat updatePosCameraPin). -top-4 mengimbangi pt-4
+                                         CardContent supaya tidak ada celah di atas kamera yang menempel. -->
                             <div
                                 v-if="store.pos_show_barcode === true && showBarcodeScannerPosCamera"
                                 ref="posCameraSlotRef"
-                                class="mb-3 tab:sticky tab:top-0 tab:z-20"
+                                class="mb-3 tab:sticky tab:-top-4 tab:z-20"
                                 :style="posCameraPinned ? { height: `${posCameraPinned.height}px` } : undefined"
                             >
                                 <div
