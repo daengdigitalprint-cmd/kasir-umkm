@@ -450,18 +450,21 @@ const copyLink = () => {
             </div>
 
             <!-- Tautan pesan antar untuk dibagikan ke pelanggan -->
-            <div v-if="enabled && selfOrder.enabled" class="flex flex-wrap items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-3" data-testid="self-order-link">
-                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-violet-600"><Link2 class="h-4 w-4" /></div>
-                <div class="min-w-0 flex-1">
-                    <p class="text-xs font-bold text-violet-900">Tautan pesan antar</p>
-                    <p class="truncate font-mono text-sm text-slate-700">{{ selfOrder.url }}</p>
+            <!-- HP: tautan satu baris penuh, tombol sama lebar di bawahnya. Layar lebar: semuanya sebaris. -->
+            <div v-if="enabled && selfOrder.enabled" class="flex flex-col gap-3 rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-3 sm:flex-row sm:items-center" data-testid="self-order-link">
+                <div class="flex min-w-0 flex-1 items-center gap-3">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-violet-600"><Link2 class="h-4 w-4" /></div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-violet-900">Tautan pesan antar</p>
+                        <p class="font-mono text-[13px] leading-snug break-words text-slate-700 sm:truncate sm:text-sm">{{ selfOrder.url }}</p>
+                    </div>
                 </div>
                 <div class="flex gap-2">
-                    <Button v-if="canManage" size="sm" variant="outline" class="rounded-lg bg-white" data-testid="edit-store-link" @click="openLinkDialog">
+                    <Button v-if="canManage" size="sm" variant="outline" class="h-10 flex-1 rounded-lg bg-white sm:h-8 sm:flex-none" data-testid="edit-store-link" @click="openLinkDialog">
                         <Pencil class="mr-1 h-4 w-4" /> Ubah
                     </Button>
-                    <Button size="sm" variant="outline" class="rounded-lg bg-white" @click="copyLink"><Copy class="mr-1 h-4 w-4" /> Salin</Button>
-                    <Button size="sm" variant="outline" class="rounded-lg bg-white" as-child>
+                    <Button size="sm" variant="outline" class="h-10 flex-1 rounded-lg bg-white sm:h-8 sm:flex-none" @click="copyLink"><Copy class="mr-1 h-4 w-4" /> Salin</Button>
+                    <Button size="sm" variant="outline" class="h-10 flex-1 rounded-lg bg-white sm:h-8 sm:flex-none" as-child>
                         <a :href="selfOrder.url" target="_blank" rel="noopener"><ExternalLink class="mr-1 h-4 w-4" /> Buka</a>
                     </Button>
                 </div>
