@@ -52,6 +52,8 @@ class DeliveryOrder extends Model
         'recipient_name',
         'phone',
         'address',
+        'latitude',
+        'longitude',
         'delivery_fee',
         'courier_user_id',
         'courier_name',
@@ -74,6 +76,8 @@ class DeliveryOrder extends Model
     {
         return [
             'delivery_fee' => 'decimal:2',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'dispatched_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',

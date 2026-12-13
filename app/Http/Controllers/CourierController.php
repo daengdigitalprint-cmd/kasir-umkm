@@ -175,6 +175,8 @@ class CourierController extends Controller
             'phone' => $d->phone,
             'whatsapp' => CustomerSegments::whatsappNumber($d->phone),
             'address' => $d->address,
+            'latitude' => $d->latitude,
+            'longitude' => $d->longitude,
             'notes' => $d->notes,
             'number' => $transaction?->transaction_number,
             'total' => (float) ($transaction?->total_amount ?? 0),

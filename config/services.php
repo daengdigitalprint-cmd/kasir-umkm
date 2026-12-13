@@ -60,4 +60,17 @@ return [
         'graph_version' => env('META_GRAPH_VERSION', 'v24.0'),
     ],
 
+    /*
+    | Titik peta → alamat di form pesan antar (lihat App\Services\Geocoding\ReverseGeocoder).
+    | driver        : 'nominatim' (OpenStreetMap, gratis tanpa kunci) atau 'none' untuk mematikan.
+    | user_agent    : identitas aplikasi yang diwajibkan Nominatim; kosong = "APP_NAME (APP_URL)".
+    | email         : kontak opsional yang dianjurkan Nominatim untuk pemakaian rutin.
+    */
+    'geocoding' => [
+        'driver' => env('GEOCODING_DRIVER', 'nominatim'),
+        'nominatim_url' => env('GEOCODING_NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
+        'user_agent' => env('GEOCODING_USER_AGENT'),
+        'email' => env('GEOCODING_EMAIL'),
+    ],
+
 ];

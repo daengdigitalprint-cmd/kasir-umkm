@@ -38,6 +38,9 @@ interface Task {
     phone: string | null;
     whatsapp: string | null;
     address: string;
+    /** Titik peta dari pembeli (pesan antar), bila dipilih. */
+    latitude: number | null;
+    longitude: number | null;
     notes: string | null;
     number: string | null;
     total: number;
@@ -75,11 +78,13 @@ const qty = (n: number) => Number(n).toLocaleString('id-ID');
 const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '');
 const firstName = computed(() => props.courierName.trim().split(/\s+/)[0] ?? props.courierName);
 
+/** Tujuan untuk Google Maps: titik peta dari pembeli bila ada (tepat), selain itu teks alamat. */
+const mapsTarget = (t: Task) => (t.latitude !== null && t.longitude !== null ? `${t.latitude},${t.longitude}` : t.address);
 /** Buka navigasi Google Maps ke satu alamat. */
-const mapsUrl = (t: Task) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.address)}&travelmode=driving`;
+const mapsUrl = (t: Task) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapsTarget(t))}&travelmode=driving`;
 /** Rute beruntun ke semua tujuan aktif (maksimal 10 titik, batas tautan Google Maps). */
 const routeUrl = computed(() => {
-    const stops = props.mine.slice(0, 10).map((t) => t.address);
+    const stops = props.mine.slice(0, 10).map(mapsTarget);
     if (stops.length < 2) return null;
     const destination = encodeURIComponent(stops[stops.length - 1]);
     const waypoints = stops.slice(0, -1).map(encodeURIComponent).join('%7C');

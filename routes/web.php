@@ -1097,6 +1097,10 @@ Route::prefix('api/guest')->name('guest.')->group(function () {
         ->name('delivery-order.store');
     Route::get('/delivery-order/{statusToken}/status', [App\Http\Controllers\GuestDeliveryController::class, 'statusJson'])
         ->name('delivery-order.status');
+    // Titik peta → alamat untuk form pesan antar (memanggil layanan luar, jadi dibatasi).
+    Route::post('/geocode/reverse', [App\Http\Controllers\GuestDeliveryController::class, 'reverseGeocode'])
+        ->middleware('throttle:20,1')
+        ->name('geocode.reverse');
 });
 
 // AI Assistant Routes

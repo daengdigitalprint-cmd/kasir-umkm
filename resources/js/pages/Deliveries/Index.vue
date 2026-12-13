@@ -42,6 +42,9 @@ interface OrderRow {
     phone: string | null;
     whatsapp: string | null;
     address: string;
+    /** Titik peta dari pembeli (pesan antar), bila dipilih. */
+    latitude: number | null;
+    longitude: number | null;
     notes: string | null;
     delivery_fee: number;
     /** Nama kurir (teks; kurir tidak perlu punya akun). */
@@ -135,7 +138,9 @@ function assign(order: OrderRow, courierName: string) {
     router.patch(`/deliveries/${order.id}/courier`, { courier_name: courierName === '' ? null : courierName }, { preserveScroll: true });
 }
 
-const mapsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+/** Tautan Google Maps: titik peta dari pembeli bila ada (tepat), selain itu pencarian teks alamat. */
+const mapsUrl = (o: { address: string; latitude: number | null; longitude: number | null }) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.latitude !== null && o.longitude !== null ? `${o.latitude},${o.longitude}` : o.address)}`;
 const waUrl = (o: OrderRow) => {
     const text =
         o.status === 'pending'
@@ -529,7 +534,7 @@ const copyLink = () => {
                             <MapPin class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                             <span>
                                 {{ o.address }}
-                                <a :href="mapsUrl(o.address)" target="_blank" rel="noopener" class="ml-1 text-xs font-semibold text-teal-700 hover:underline">Buka peta</a>
+                                <a :href="mapsUrl(o)" target="_blank" rel="noopener" class="ml-1 text-xs font-semibold text-teal-700 hover:underline">{{ o.latitude !== null && o.longitude !== null ? 'Buka titik peta' : 'Buka peta' }}</a>
                             </span>
                         </div>
                         <p v-if="o.notes" class="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">Catatan: {{ o.notes }}</p>
