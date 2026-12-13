@@ -16,7 +16,10 @@ use Inertia\Response;
  */
 class CustomerDisplayController extends Controller
 {
-    /** Halaman "Layar Pelanggan": cara pakai, tautan, dan pengaturan tampilan. */
+    /**
+     * Halaman "Layar Pelanggan": cara pakai, tautan, dan pengaturan tampilan.
+     * Selama fitur belum dinyalakan di Pengaturan → Fitur, halaman hanya menunjukkan caranya.
+     */
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -32,6 +35,8 @@ class CustomerDisplayController extends Controller
     public function update(Request $request): RedirectResponse
     {
         abort_unless($request->user()->canManageStoreSettings(), 403);
+        // Dinyalakan dulu di Pengaturan → Fitur.
+        abort_unless(CustomerDisplay::enabled($request->user()->store), 404);
 
         CustomerDisplay::save($request->user()->store, $request);
 
@@ -42,6 +47,7 @@ class CustomerDisplayController extends Controller
     public function regenerate(Request $request): RedirectResponse
     {
         abort_unless($request->user()->canManageStoreSettings(), 403);
+        abort_unless(CustomerDisplay::enabled($request->user()->store), 404);
 
         CustomerDisplay::regenerateToken($request->user()->store);
 

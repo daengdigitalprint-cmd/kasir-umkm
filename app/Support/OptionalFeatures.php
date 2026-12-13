@@ -103,6 +103,14 @@ class OptionalFeatures
             'setting' => 'upsell_enabled',
             'advanced' => true,
         ],
+        // Tanpa menu_key sendiri: menunya mengikuti hak akses Kasir (pos) dan tampil saat saklarnya menyala.
+        'customer_display' => [
+            'label' => 'Layar Pelanggan',
+            'description' => 'Layar kedua yang menghadap pembeli: belanjaan, total, dan kembalian tampil saat transaksi, banner promo saat kasir kosong.',
+            'group' => 'pelanggan',
+            'menus' => [],
+            'setting' => 'customer_display_enabled',
+        ],
         'delivery' => [
             'label' => 'Pesanan Antar',
             'description' => 'Antar pesanan dengan kurir sendiri: alamat, ongkir di struk, pilih kurir, dan pantau status pengantaran.',
@@ -255,6 +263,8 @@ class OptionalFeatures
         $extras = array_values(array_unique([...(array) ($settings['simple_extras'] ?? []), ...$feature['menus']]));
         $settings['simple_extras'] = $extras;
         $store->update(['settings' => $settings]);
+
+        self::afterToggle($store, $key);
     }
 
     public static function disable(Store $store, string $key): void
@@ -273,6 +283,17 @@ class OptionalFeatures
         $settings = $store->settings ?? [];
         $settings['simple_extras'] = array_values(array_diff((array) ($settings['simple_extras'] ?? []), $feature['menus']));
         $store->update(['settings' => $settings]);
+
+        self::afterToggle($store, $key);
+    }
+
+    /** Fitur yang menyimpan cache sendiri diberi tahu supaya perubahan saklar langsung berlaku. */
+    private static function afterToggle(Store $store, string $key): void
+    {
+        if ($key === 'customer_display') {
+            // Layar yang sedang terbuka langsung berhenti (atau mulai) menampilkan belanjaan.
+            CustomerDisplay::forget($store);
+        }
     }
 
     private static function persistSetting(Store $store, string $settingKey, bool $value): void

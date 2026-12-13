@@ -113,6 +113,8 @@ class HandleInertiaRequests extends Middleware
             'payroll_enabled' => fn () => $activeStore ? AttendancePayrollAddOnService::isPurchased($activeStore) : false,
             // F10 Pesanan Antar mandiri (menu Pengantaran).
             'delivery_enabled' => fn () => \App\Support\DeliveryFeatures::enabled($activeStore),
+            // Layar Pelanggan (menu disembunyikan sampai dinyalakan di Pengaturan → Fitur).
+            'customer_display_enabled' => fn () => \App\Support\CustomerDisplay::enabled($activeStore),
             // F8 Saran Menu (menu disembunyikan sampai dinyalakan).
             'upsell_enabled' => fn () => \App\Support\UpsellSuggestions::enabled($activeStore),
             // Kartu stempel digital (menu & pilih pelanggan di kasir muncul saat dinyalakan).

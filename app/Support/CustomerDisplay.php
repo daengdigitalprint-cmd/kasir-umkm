@@ -17,8 +17,10 @@ use Illuminate\Validation\ValidationException;
  *  - monitor kedua di perangkat kasir → sinkron instan lewat BroadcastChannel di browser;
  *  - tablet/HP terpisah → POS mengirim keadaan keranjang ke server, layar mengambilnya berkala.
  *
- * Pengaturan disimpan di settings toko (awalan customer_display_). Keadaan keranjang hanya
- * disimpan di cache (tidak masuk database) dan kedaluwarsa sendiri.
+ * Fitur dinyalakan di Pengaturan → Fitur (lihat OptionalFeatures: customer_display);
+ * halaman Layar Pelanggan hanya mengatur tampilannya. Pengaturan disimpan di settings toko
+ * (awalan customer_display_). Keadaan keranjang hanya disimpan di cache (tidak masuk
+ * database) dan kedaluwarsa sendiri.
  */
 class CustomerDisplay
 {
@@ -185,11 +187,19 @@ class CustomerDisplay
         return 'kasir-layar-'.$token;
     }
 
-    /** Validasi lalu simpan form pengaturan (teks, warna, banner). */
+    /** Hapus cache token: dipanggil saat saklar fitur atau pengaturan berubah. */
+    public static function forget(Store $store): void
+    {
+        $token = $store->settings[self::KEY_TOKEN] ?? null;
+        if (is_string($token) && $token !== '') {
+            Cache::forget(self::tokenCacheKey($token));
+        }
+    }
+
+    /** Validasi lalu simpan form pengaturan (teks, warna, banner). Saklar fitur ada di Pengaturan → Fitur. */
     public static function save(Store $store, Request $request): void
     {
         $request->validate([
-            'enabled' => 'required|boolean',
             'welcome' => 'nullable|string|max:60',
             'tagline' => 'nullable|string|max:90',
             'thanks' => 'nullable|string|max:60',
@@ -237,7 +247,6 @@ class CustomerDisplay
             $settings[self::KEY_BANNERS] = $kept;
         }
 
-        $settings[self::KEY_ENABLED] = $request->boolean('enabled');
         $settings['customer_display_banner_seconds'] = (int) $request->input('banner_seconds');
         $settings['customer_display_show_qris'] = $request->boolean('show_qris', true);
 

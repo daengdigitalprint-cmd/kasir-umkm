@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Layar Pelanggan — halaman pengaturan dan cara pasang.
+ * Layar Pelanggan — halaman pengaturan tampilan dan cara pasang.
+ * Fiturnya dinyalakan di Pengaturan → Fitur; di sini hanya tampilan dan tautannya.
  * Kasir bisa membuka layar & menyalin tautan; mengubah pengaturan hanya untuk pemilik/admin.
  */
 import { Button } from '@/components/ui/button';
@@ -9,8 +10,8 @@ import { Label } from '@/components/ui/label';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { ACCENT_PRESETS, DEFAULT_ACCENT } from '@/lib/accentPalette';
 import { confirmDialog, toastSuccess, toastWarning } from '@/lib/swal';
-import { router, useForm } from '@inertiajs/vue3';
-import { Check, Copy, ExternalLink, ImagePlus, Monitor, MonitorSmartphone, RefreshCw, Tablet, Trash2 } from 'lucide-vue-next';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { Check, Copy, ExternalLink, ImagePlus, Monitor, MonitorSmartphone, RefreshCw, Settings2, Tablet, Trash2 } from 'lucide-vue-next';
 import QRCode from 'qrcode';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -37,7 +38,6 @@ const props = defineProps<{
 }>();
 
 const form = useForm({
-    enabled: props.display.enabled,
     welcome: props.display.welcome,
     tagline: props.display.tagline,
     thanks: props.display.thanks,
@@ -109,12 +109,6 @@ function save() {
     });
 }
 
-/** Saklar utama langsung disimpan supaya tidak terlupa menekan "Simpan". */
-function toggleEnabled() {
-    form.enabled = !form.enabled;
-    save();
-}
-
 // ── Tautan + QR ──
 const registerUrl = computed(() => `${props.display.url}?k=${props.registerId}`);
 const qr = ref('');
@@ -182,22 +176,29 @@ const accent = computed(() => form.accent_color || DEFAULT_ACCENT);
                     >
                         {{ display.enabled ? 'Aktif' : 'Belum aktif' }}
                     </span>
-                    <Button
-                        v-if="canManage"
-                        :variant="display.enabled ? 'outline' : 'default'"
-                        class="rounded-xl"
-                        :disabled="form.processing"
-                        data-testid="cd-toggle"
-                        @click="toggleEnabled"
-                    >
-                        {{ display.enabled ? 'Matikan' : 'Aktifkan' }}
-                    </Button>
                 </div>
             </div>
 
-            <p v-if="!display.enabled && !canManage" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Layar pelanggan belum diaktifkan. Minta pemilik atau admin toko mengaktifkannya di halaman ini.
-            </p>
+            <!-- Belum aktif: saklarnya ada di Pengaturan → Fitur -->
+            <div
+                v-if="!display.enabled"
+                class="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center"
+                data-testid="cd-inactive"
+            >
+                <div class="min-w-0 flex-1">
+                    <p class="font-bold text-amber-950">Aktifkan dulu di Pengaturan → Fitur</p>
+                    <p class="mt-1 text-sm text-amber-900">
+                        <template v-if="canManage">
+                            Nyalakan saklar <strong>Layar Pelanggan</strong> pada kelompok "Pelanggan &amp; promo". Setelah itu halaman ini menampilkan
+                            tautan layar, banner, dan pengaturan tampilannya.
+                        </template>
+                        <template v-else>Minta pemilik atau admin toko menyalakan saklar <strong>Layar Pelanggan</strong> di Pengaturan → Fitur.</template>
+                    </p>
+                </div>
+                <Button v-if="canManage" class="shrink-0 rounded-xl" as-child data-testid="cd-go-features">
+                    <Link href="/settings/store/fitur"><Settings2 class="mr-1.5 h-4 w-4" /> Buka Pengaturan Fitur</Link>
+                </Button>
+            </div>
 
             <!-- Cara pasang -->
             <div v-if="display.enabled" class="grid gap-4 lg:grid-cols-2">
@@ -250,7 +251,7 @@ const accent = computed(() => form.accent_color || DEFAULT_ACCENT);
             </div>
 
             <!-- Tampilan -->
-            <form v-if="canManage" class="grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-2" @submit.prevent="save">
+            <form v-if="canManage && display.enabled" class="grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-2" @submit.prevent="save">
                 <div class="space-y-5">
                     <h3 class="font-bold text-slate-900">Tampilan layar</h3>
 

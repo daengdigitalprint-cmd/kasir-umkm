@@ -2,8 +2,9 @@
 
 /*
  * Layar Pelanggan (customer display): layar kedua yang menghadap pembeli.
- * Pengaturan disimpan di settings toko, POS mengirim keadaan keranjang ke cache,
- * dan layar publik (/layar/{token}) mengambilnya tanpa login.
+ * Fitur dinyalakan di Pengaturan → Fitur, tampilannya diatur di halaman Layar Pelanggan,
+ * POS mengirim keadaan keranjang ke cache, dan layar publik (/layar/{token})
+ * mengambilnya tanpa login.
  */
 
 use App\Models\Store;
@@ -23,7 +24,7 @@ beforeEach(function () {
 /**
  * @return array{0: Store, 1: User, 2: User}
  */
-function cdShop(array $settings = []): array
+function cdShop(array $settings = ['customer_display_enabled' => true]): array
 {
     $plan = \App\Models\SubscriptionPlan::query()->firstOrCreate(
         ['slug' => 'starter'],
@@ -54,7 +55,6 @@ function cdShop(array $settings = []): array
 function cdForm(array $override = []): array
 {
     return array_merge([
-        'enabled' => true,
         'welcome' => 'Halo, selamat datang',
         'tagline' => 'Kopi enak tiap hari',
         'thanks' => 'Terima kasih',
@@ -139,7 +139,63 @@ test('kasir boleh membuka halaman tetapi tidak boleh mengubah pengaturan', funct
     $this->actingAs($cashier)->post('/pos/customer-display', cdForm())->assertForbidden();
     $this->actingAs($cashier)->post('/pos/customer-display/regenerate')->assertForbidden();
 
+    expect($store->refresh()->settings)->not->toHaveKey('customer_display_welcome');
+});
+
+test('fitur dinyalakan dan dimatikan lewat Pengaturan Fitur, bukan dari halaman Layar Pelanggan', function () {
+    [$store, $admin] = cdShop([]);
+
+    // Belum dinyalakan: halaman hanya memberi petunjuk, pengaturan tidak bisa disimpan, menu tersembunyi.
+    $this->actingAs($admin)->get('/pos/customer-display')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('display.enabled', false)->where('customer_display_enabled', false));
+    $this->actingAs($admin)->post('/pos/customer-display', cdForm())->assertNotFound();
+    $this->actingAs($admin)->post('/pos/customer-display/regenerate')->assertNotFound();
+    expect(CustomerDisplay::posConfig($store->refresh()))->toBeNull();
+
+    // Kiriman "enabled" dari halaman Layar Pelanggan tidak punya pengaruh apa pun.
+    $this->actingAs($admin)->post('/pos/customer-display', cdForm(['enabled' => true]));
     expect(CustomerDisplay::enabled($store->refresh()))->toBeFalse();
+
+    // Dinyalakan di Pengaturan → Fitur.
+    $this->actingAs($admin)->put('/settings/features/customer_display', ['enabled' => true])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+    expect(CustomerDisplay::enabled($store->refresh()))->toBeTrue();
+
+    $this->actingAs($admin)->get('/pos/customer-display')
+        ->assertInertia(fn ($page) => $page->where('display.enabled', true)->where('customer_display_enabled', true));
+    $this->actingAs($admin)->post('/pos/customer-display', cdForm())->assertSessionHasNoErrors();
+    $token = $store->refresh()->settings['customer_display_token'];
+    $this->getJson("/layar/{$token}/state")->assertOk();
+
+    // Dimatikan lagi: tautan langsung mati (tanpa menunggu cache), pengaturan tampilan tetap tersimpan.
+    $this->actingAs($admin)->put('/settings/features/customer_display', ['enabled' => false])->assertSessionHas('success');
+    $store->refresh();
+    expect(CustomerDisplay::enabled($store))->toBeFalse()
+        ->and($store->settings['customer_display_welcome'])->toBe('Halo, selamat datang');
+    $this->getJson("/layar/{$token}/state")->assertNotFound();
+
+    // Dinyalakan lagi: tautan yang sama hidup kembali.
+    $this->actingAs($admin)->put('/settings/features/customer_display', ['enabled' => true]);
+    $this->getJson("/layar/{$token}/state")->assertOk();
+});
+
+test('Layar Pelanggan terdaftar di katalog Fitur Tambahan dan bisa dinyalakan di semua mode tampilan', function () {
+    [$store] = cdShop([]);
+
+    $card = collect(\App\Support\OptionalFeatures::forFrontend($store))
+        ->firstWhere('key', 'pelanggan')['features'];
+    $card = collect($card)->firstWhere('key', 'customer_display');
+
+    expect($card)->not->toBeNull()
+        ->and($card['active'])->toBeFalse()
+        ->and($card['toggleable'])->toBeTrue()
+        ->and($card['needs_upgrade'])->toBeFalse()
+        ->and($card['in_use'])->toBeFalse();
+
+    \App\Support\OptionalFeatures::enable($store, 'customer_display');
+    expect(\App\Support\OptionalFeatures::isActive($store->refresh(), 'customer_display'))->toBeTrue();
 });
 
 test('layar publik menampilkan keranjang yang dikirim POS', function () {
@@ -241,8 +297,8 @@ test('tautan tidak berlaku saat fitur dimatikan, token salah, atau token diganti
     $this->getJson("/layar/{$token}/state")->assertNotFound();
     $this->getJson("/layar/{$newToken}/state")->assertOk();
 
-    // Fitur dimatikan: layar diberi tahu, POS berhenti mengirim.
-    $this->actingAs($admin)->post('/pos/customer-display', cdForm(['enabled' => false]));
+    // Fitur dimatikan di Pengaturan → Fitur: layar diberi tahu, POS berhenti mengirim.
+    $this->actingAs($admin)->put('/settings/features/customer_display', ['enabled' => false]);
     $this->getJson("/layar/{$newToken}/state")->assertNotFound();
     $this->actingAs($admin)->postJson('/pos/customer-display/state', ['state' => cdState()])
         ->assertJson(['ok' => false, 'enabled' => false]);
@@ -267,11 +323,11 @@ test('versi pengaturan berubah saat pengaturan disimpan supaya layar memuat ulan
 });
 
 test('halaman POS menerima konfigurasi layar pelanggan hanya saat fitur aktif', function () {
-    [$store, $admin] = cdShop();
+    [$store, $admin] = cdShop([]);
 
     expect(CustomerDisplay::posConfig($store))->toBeNull();
 
-    $this->actingAs($admin)->post('/pos/customer-display', cdForm());
+    $this->actingAs($admin)->put('/settings/features/customer_display', ['enabled' => true]);
     $config = CustomerDisplay::posConfig($store->refresh());
 
     expect($config['url'])->toEndWith('/layar/'.$store->settings['customer_display_token'])
