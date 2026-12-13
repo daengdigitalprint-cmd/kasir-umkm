@@ -132,6 +132,8 @@ class PayrollService
         $employees = $employees
             ->filter(fn (Employee $e) => ($components->get($e->id) ?? collect())->where('type', 'earning')->isNotEmpty())
             ->values();
+        // AttendanceService::aggregate() membaca pengaturan toko tiap karyawan: muat sekaligus.
+        $employees->loadMissing('store');
 
         $holidays = Holiday::datesBetween($store->id, $from, $to);
         $isYearEnd = $this->isYearEndPeriod($store, $period);

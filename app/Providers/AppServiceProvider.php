@@ -13,7 +13,9 @@ use App\Observers\TransactionObserver;
 use App\Services\AI\AiPeriod;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -57,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
         Product::observe(ProductObserver::class);
         Customer::observe(CustomerObserver::class);
 
+        $this->guardAgainstLazyLoading();
+
         // Email bawaan Laravel (reset & verifikasi) memakai tampilan email Kasir UMKM.
         ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
             $broker = (string) config('auth.defaults.passwords');
@@ -91,6 +95,24 @@ class AppServiceProvider extends ServiceProvider
             // bukan host yang sedang diakses (mis. www.).
             URL::forceRootUrl((string) config('app.url'));
         }
+    }
+
+    /**
+     * Pengaman N+1: relasi yang dimuat malas dari model hasil koleksi (>1 baris) ditolak.
+     * Di tes → exception, supaya N+1 baru ketahuan sebelum rilis. Di lokal → dicatat ke log
+     * sebagai peringatan agar pekerjaan tidak terhenti. Di produksi dimatikan (tanpa risiko).
+     */
+    private function guardAgainstLazyLoading(): void
+    {
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+            Log::warning('Lazy loading (calon N+1): '.$model::class.'::'.$relation.' — muat dengan with()/load().');
+        });
     }
 
     /** Waktu sekarang menurut jam toko pengguna (default WIB) untuk isi email. */

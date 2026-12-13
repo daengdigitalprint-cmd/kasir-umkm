@@ -95,7 +95,7 @@ class CustomerController extends Controller
             'customers' => $customers,
             'filters' => ['search' => $search, 'filter' => $filter, 'sort' => $sort],
             'counts' => [
-                'all' => $base()->count(),
+                'all' => $store->displayCustomersCount(),
                 'debt' => $base()->whereExists(fn ($q) => $q->selectRaw('1')->from('transactions')
                     ->whereColumn('transactions.customer_id', 'customers.id')
                     ->where('status', 'completed')

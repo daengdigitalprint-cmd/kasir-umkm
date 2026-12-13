@@ -30,6 +30,28 @@ final class TableOrders
             });
     }
 
+    /**
+     * Pesanan meja yang menunggu diterima/ditolak kasir.
+     *
+     * `status = 'pending'` tidak mengubah hasil: pesanan Scan Meja dibuat dengan status itu dan
+     * `status` hanya berubah bersamaan dengan `order_status` (selesai/batal). Syarat ini ada agar
+     * MySQL memakai indeks (store_id, status, created_at): tanpa itu `order_status = 'pending'`
+     * (nilai bawaan semua penjualan kasir) memindai hampir seluruh transaksi toko.
+     *
+     * @return Builder<Transaction>
+     */
+    public static function pendingQuery(int $storeId): Builder
+    {
+        return self::query($storeId)
+            ->where('status', 'pending')
+            ->where('order_status', 'pending');
+    }
+
+    public static function pendingCount(int $storeId): int
+    {
+        return self::pendingQuery($storeId)->count();
+    }
+
     /** @return Builder<Transaction> */
     public static function unpaidQuery(int $storeId): Builder
     {

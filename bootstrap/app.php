@@ -29,6 +29,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Support\Facades\DB;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -96,6 +97,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('attendance:mark-absent')->dailyAt('23:59');
         // Bot CS/Sales WhatsApp: sapa lead iklan baru & tindak lanjuti chat yang belum dibalas.
         $schedule->command('salesbot:follow-up')->everyFifteenMinutes()->withoutOverlapping();
+        // Log aktivitas lebih tua dari ACTIVITY_LOG_RETENTION_DAYS (kosong = tidak ada yang dihapus).
+        $schedule->command('model:prune', ['--model' => [\App\Models\ActivityLog::class]])->dailyAt('03:30');
+        // Driver cache database tidak menghapus sendiri baris yang sudah kedaluwarsa.
+        $schedule->call(function () {
+            if (config('cache.default') !== 'database') {
+                return;
+            }
+            DB::connection(config('cache.stores.database.connection'))
+                ->table(config('cache.stores.database.table', 'cache'))
+                ->where('expiration', '<=', now()->getTimestamp())
+                ->delete();
+        })->dailyAt('03:40')->name('cache:prune-expired');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

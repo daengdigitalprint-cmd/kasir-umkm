@@ -173,6 +173,29 @@ class Store extends Model
     }
 
     /**
+     * Memo hitungan untuk TAMPILAN selama umur instance (satu request): halaman dan data
+     * bersama Inertia sama-sama menampilkan jumlah produk/pelanggan toko.
+     *
+     * @var array<string, int>
+     */
+    private array $displayCountMemo = [];
+
+    /**
+     * Jumlah produk toko untuk ditampilkan. Jangan dipakai untuk menegakkan batas paket:
+     * pakai StorePlanLimits::currentProductCount() yang selalu menghitung ulang.
+     */
+    public function displayProductsCount(): int
+    {
+        return $this->displayCountMemo['products'] ??= (int) $this->products()->count();
+    }
+
+    /** Jumlah pelanggan toko untuk ditampilkan (lihat displayProductsCount()). */
+    public function displayCustomersCount(): int
+    {
+        return $this->displayCountMemo['customers'] ??= (int) $this->customers()->count();
+    }
+
+    /**
      * Produk aktif sumber yang ikut disalin untuk jenis penyalinan tertentu.
      *
      * @param  string  $copyType  'raw_material' | 'sellable' | 'all'

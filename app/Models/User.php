@@ -205,8 +205,9 @@ class User extends Authenticatable
             return true;
         }
 
-        // Cek apakah user punya role owner di salah satu store-nya (pivot table)
-        return $this->stores()->wherePivot('role', 'owner')->exists();
+        // Cek apakah user punya role owner di salah satu store-nya (pivot table).
+        // Di-memo: dipanggil lewat canAccessBackOffice/canAccessInventory/dst. belasan kali per request.
+        return $this->ownsAnyStoreMemo ??= $this->stores()->wherePivot('role', 'owner')->exists();
     }
 
     /** Owner — akses panel owner (monitoring, laporan lintas outlet). */
@@ -303,10 +304,14 @@ class User extends Authenticatable
      */
     private array $activeRoleMemo = [];
 
+    /** Memo "owner di salah satu toko" selama umur instance (satu request); lihat isOwner(). */
+    private ?bool $ownsAnyStoreMemo = null;
+
     /** Kosongkan memo role (panggil setelah pivot role/store aktif diubah di request yang sama). */
     public function forgetActiveRoleMemo(): static
     {
         $this->activeRoleMemo = [];
+        $this->ownsAnyStoreMemo = null;
 
         return $this;
     }
@@ -314,6 +319,7 @@ class User extends Authenticatable
     public function refresh()
     {
         $this->activeRoleMemo = [];
+        $this->ownsAnyStoreMemo = null;
 
         return parent::refresh();
     }
