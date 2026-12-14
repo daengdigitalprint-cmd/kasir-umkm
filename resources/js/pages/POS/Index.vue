@@ -72,7 +72,6 @@ import {
 } from 'lucide-vue-next';
 import { useBodyScrollLock } from 'reka-ui';
 import Swal from 'sweetalert2';
-import { useElementSize } from '@vueuse/core';
 import { ArrowUp } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -1026,16 +1025,16 @@ function updateProductsBackToTop() {
     productScrollFrame = 0;
     const box = posProductScroller();
     showProductsBackToTop.value = (box ? box.scrollTop : window.scrollY) > 500;
+    posBarsStuck.value = !!box && box.scrollTop > 0;
     if (box) {
-        // Menempel di pojok kanan bawah kartu produk (bukan di atas keranjang), dan tetap di dalam layar
-        // walau kartunya sedikit lebih tinggi daripada layar.
+        // Di kiri bawah kartu produk: tombol "+" selalu ada di sisi kanan tiap kartu, jadi sisi kiri tidak
+        // menghalangi apa pun. Tetap di dalam layar walau kartunya sedikit lebih tinggi daripada layar.
         const rect = box.getBoundingClientRect();
-        const right = Math.min(rect.right, window.innerWidth);
         const bottom = Math.min(rect.bottom, window.innerHeight);
-        productsBackToTopStyle.value = { left: `${right - 60}px`, top: `${bottom - 60}px` };
+        productsBackToTopStyle.value = { left: `${rect.left + 12}px`, top: `${bottom - 60}px` };
     } else {
-        // Ponsel: di atas bilah keranjang yang melayang.
-        productsBackToTopStyle.value = { right: '16px', bottom: '168px' };
+        // Ponsel: kiri bawah, di atas bilah keranjang yang melayang.
+        productsBackToTopStyle.value = { left: '12px', bottom: '168px' };
     }
 }
 function onAnyScrollForProducts() {
@@ -1760,14 +1759,14 @@ type PosScanSource = 'camera' | 'keyboard';
 // tempat asalnya dipertahankan tingginya supaya daftar produk tidak melompat.
 const posCameraSlotRef = ref<HTMLElement | null>(null);
 /**
- * Kolom cari dan baris kategori ikut menempel di atas saat daftar produk digulir (tablet/desktop).
- * Saat kamera pemindai terbuka, kameralah yang menempel, jadi keduanya dilepas.
+ * Kolom cari dan baris kategori menempel di atas saat daftar produk digulir (tablet/desktop),
+ * sebagai SATU bilah utuh: dua bilah yang menempel sendiri-sendiri bisa menyisakan celah tipis
+ * di antaranya sehingga kartu produk terlihat lewat di belakangnya.
+ * Saat kamera pemindai terbuka, kameralah yang menempel, jadi bilah ini dilepas (`contents`).
  */
 const posBarsSticky = computed(() => !showBarcodeScannerPosCamera.value);
-const posSearchBarRef = ref<HTMLElement | null>(null);
-const { height: posSearchBarHeight } = useElementSize(posSearchBarRef, undefined, { box: 'border-box' });
-/** Baris kategori menempel tepat di bawah kolom cari (kolom cari menempel di -1rem, lihat -top-4). */
-const posCategoryStickyTop = computed(() => `${Math.max(0, Math.round(posSearchBarHeight.value) - 16)}px`);
+/** Daftar sudah digulir: bilah diberi garis + bayangan supaya batasnya dengan produk jelas. */
+const posBarsStuck = ref(false);
 const posCameraPinned = ref<{ left: number; width: number; height: number } | null>(null);
 let posCameraSlotHeight = 0;
 
@@ -4871,13 +4870,23 @@ const sendWhatsAppInvoice = () => {
                             <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
 
                             <!-- Cari + Scan: satu baris untuk "mencari barang", diketik atau dipindai -->
+                            <!-- Bilah cari + kategori: satu wadah yang menempel, latarnya penuh sampai tepi kartu
+                                         (-mx-6/px-6 mengimbangi padding CardContent) supaya tidak ada celah di sisi mana pun. -->
                             <div
-                                ref="posSearchBarRef"
+                                :class="
+                                    posBarsSticky
+                                        ? [
+                                              'tab:sticky tab:-top-4 tab:z-20 tab:-mx-6 tab:-mt-4 tab:mb-3 tab:border-b tab:bg-card tab:px-6 tab:pt-4 tab:pb-2 tab:transition-shadow',
+                                              posBarsStuck ? 'tab:border-slate-200 tab:shadow-[0_8px_12px_-10px_rgb(15_23_42/0.35)]' : 'tab:border-transparent',
+                                          ]
+                                        : 'contents'
+                                "
+                                data-testid="pos-sticky-bars"
+                            >
+                            <div
                                 :class="[
                                     showBarcodeScannerPosCamera || posBarcodeScanError ? 'mb-3' : 'mb-6',
-                                    posBarsSticky
-                                        ? ['tab:sticky tab:-top-4 tab:z-20 tab:-mt-4 tab:bg-card tab:pt-4 tab:pb-2', posBarcodeScanError ? 'tab:mb-1' : 'tab:mb-4']
-                                        : '',
+                                    posBarsSticky && !posBarcodeScanError ? 'tab:mb-3' : '',
                                 ]"
                             >
                                 <div class="flex gap-2">
@@ -4964,14 +4973,12 @@ const sendWhatsAppInvoice = () => {
                                 <span>{{ posBarcodeScanError }}</span>
                             </div>
 
-                            <!-- Category Slider (menempel di bawah kolom cari saat daftar digulir) -->
+                            <!-- Category Slider -->
                             <div
                                 v-if="props.categories.length > 0"
-                                :class="['mb-4', posBarsSticky ? 'tab:sticky tab:z-20 tab:mb-2 tab:bg-card tab:pb-2' : '']"
-                                :style="posBarsSticky ? { top: posCategoryStickyTop } : undefined"
+                                :class="['relative mb-4', posBarsSticky ? 'tab:mb-0' : '']"
                                 data-testid="pos-category-bar"
                             >
-                                <div class="relative">
                                 <!-- Left arrow -->
                                 <button
                                     v-if="categoryCanScrollLeft"
@@ -5040,7 +5047,7 @@ const sendWhatsAppInvoice = () => {
                                 >
                                     <ChevronRight class="h-4 w-4" />
                                 </button>
-                                </div>
+                            </div>
                             </div>
 
                             <!-- Product Grid/List: digulir ke bawah, potongan berikutnya dimuat otomatis -->
