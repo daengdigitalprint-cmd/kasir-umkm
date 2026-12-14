@@ -72,6 +72,8 @@ import {
 } from 'lucide-vue-next';
 import { useBodyScrollLock } from 'reka-ui';
 import Swal from 'sweetalert2';
+import { useElementSize } from '@vueuse/core';
+import { ArrowUp } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface ProductModifierOption {
@@ -985,9 +987,75 @@ const productVisibleCount = ref(24);
 const productGridSentinel = ref<HTMLElement | null>(null);
 let productGridObserver: IntersectionObserver | null = null;
 
+/**
+ * IntersectionObserver hanya memberi kabar saat keadaan BERUBAH. Bila sentinel masih terlihat
+ * setelah satu potongan dimuat (layar besar, daftar pendek), tidak ada kabar lagi dan daftar
+ * berhenti di tengah. Mengamati ulang memaksa pengecekan baru, sampai layar penuh atau produk habis.
+ */
+function recheckProductGridSentinel() {
+    void nextTick(() => {
+        const el = productGridSentinel.value;
+        if (!el || !productGridObserver) return;
+        productGridObserver.unobserve(el);
+        productGridObserver.observe(el);
+    });
+}
+
 function resetProductGridScroll() {
     productVisibleCount.value = productChunkSize.value;
+    // Kategori/pencarian berganti saat daftar sudah digulir jauh: mulai lagi dari atas.
+    const box = posProductScroller();
+    if (box && box.scrollTop > 0) box.scrollTop = 0;
+    recheckProductGridSentinel();
+    // Posisi gulir diubah dari kode: perbarui tombol "ke atas" tanpa menunggu kejadian gulir.
+    void nextTick(updateProductsBackToTop);
 }
+
+// ── Area gulir produk + tombol "ke atas" ──
+/** Tablet/desktop: kartu produk bergulir sendiri. Ponsel: halamannya yang bergulir (null). */
+function posProductScroller(): HTMLElement | null {
+    const el = document.querySelector<HTMLElement>('[data-pos-product-scroll]');
+    if (!el) return null;
+    const overflow = getComputedStyle(el).overflowY;
+    return overflow === 'auto' || overflow === 'scroll' ? el : null;
+}
+const showProductsBackToTop = ref(false);
+const productsBackToTopStyle = ref<Record<string, string>>({});
+let productScrollFrame = 0;
+function updateProductsBackToTop() {
+    productScrollFrame = 0;
+    const box = posProductScroller();
+    showProductsBackToTop.value = (box ? box.scrollTop : window.scrollY) > 500;
+    if (box) {
+        // Menempel di pojok kanan bawah kartu produk (bukan di atas keranjang), dan tetap di dalam layar
+        // walau kartunya sedikit lebih tinggi daripada layar.
+        const rect = box.getBoundingClientRect();
+        const right = Math.min(rect.right, window.innerWidth);
+        const bottom = Math.min(rect.bottom, window.innerHeight);
+        productsBackToTopStyle.value = { left: `${right - 60}px`, top: `${bottom - 60}px` };
+    } else {
+        // Ponsel: di atas bilah keranjang yang melayang.
+        productsBackToTopStyle.value = { right: '16px', bottom: '168px' };
+    }
+}
+function onAnyScrollForProducts() {
+    if (!productScrollFrame) productScrollFrame = requestAnimationFrame(updateProductsBackToTop);
+}
+function scrollProductsToTop() {
+    const box = posProductScroller();
+    if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+onMounted(() => {
+    // capture: menangkap gulir dari kartu produk maupun halaman tanpa perlu ref ke komponennya.
+    document.addEventListener('scroll', onAnyScrollForProducts, { capture: true, passive: true });
+    window.addEventListener('resize', onAnyScrollForProducts, { passive: true });
+});
+onUnmounted(() => {
+    document.removeEventListener('scroll', onAnyScrollForProducts, { capture: true });
+    window.removeEventListener('resize', onAnyScrollForProducts);
+    if (productScrollFrame) cancelAnimationFrame(productScrollFrame);
+});
 const paymentMethod = ref<string | null>(null);
 const amountPaid = ref(0);
 const customerName = ref('');
@@ -1615,6 +1683,8 @@ const hasMoreProducts = computed(() => productVisibleCount.value < filteredProdu
 function loadMoreProducts() {
     if (!hasMoreProducts.value) return;
     productVisibleCount.value = Math.min(productVisibleCount.value + productChunkSize.value, filteredProducts.value.length);
+    // Masih ada sisa dan sentinel mungkin masih terlihat: cek lagi sampai layar terisi.
+    if (hasMoreProducts.value) recheckProductGridSentinel();
 }
 
 // Filter berubah (kategori/pencarian) → kembali ke awal daftar.
@@ -1622,13 +1692,20 @@ watch([searchQueryDebounced, activeCategoryId], () => resetProductGridScroll());
 
 onMounted(() => {
     productVisibleCount.value = productChunkSize.value;
+    if (!('IntersectionObserver' in window)) {
+        // Browser sangat lama: tampilkan semuanya sekaligus daripada berhenti di potongan pertama.
+        productVisibleCount.value = Number.MAX_SAFE_INTEGER;
+        return;
+    }
     productGridObserver = new IntersectionObserver(
         (entries) => {
             if (entries.some((entry) => entry.isIntersecting)) {
                 loadMoreProducts();
             }
         },
-        { rootMargin: '200px' },
+        // Muat sebelum kasir sampai ke dasar. rootMargin berlaku saat halaman yang bergulir (ponsel),
+        // scrollMargin saat kartu produk yang bergulir (tablet/desktop; diabaikan browser yang belum mendukung).
+        { rootMargin: '600px', scrollMargin: '600px' } as IntersectionObserverInit,
     );
     watch(
         productGridSentinel,
@@ -1682,6 +1759,15 @@ type PosScanSource = 'camera' | 'keyboard';
 // kamera dipindah ke posisi `fixed` begitu tempat asalnya tergulir keluar layar;
 // tempat asalnya dipertahankan tingginya supaya daftar produk tidak melompat.
 const posCameraSlotRef = ref<HTMLElement | null>(null);
+/**
+ * Kolom cari dan baris kategori ikut menempel di atas saat daftar produk digulir (tablet/desktop).
+ * Saat kamera pemindai terbuka, kameralah yang menempel, jadi keduanya dilepas.
+ */
+const posBarsSticky = computed(() => !showBarcodeScannerPosCamera.value);
+const posSearchBarRef = ref<HTMLElement | null>(null);
+const { height: posSearchBarHeight } = useElementSize(posSearchBarRef, undefined, { box: 'border-box' });
+/** Baris kategori menempel tepat di bawah kolom cari (kolom cari menempel di -1rem, lihat -top-4). */
+const posCategoryStickyTop = computed(() => `${Math.max(0, Math.round(posSearchBarHeight.value) - 16)}px`);
 const posCameraPinned = ref<{ left: number; width: number; height: number } | null>(null);
 let posCameraSlotHeight = 0;
 
@@ -4778,14 +4864,22 @@ const sendWhatsAppInvoice = () => {
                 <!-- Product Grid -->
                 <div class="tab:h-full tab:min-h-0 tab:max-lg:col-span-6 lg:col-span-7">
                     <Card class="mb-4 border-0 shadow-lg tab:mb-0 tab:flex tab:h-full tab:flex-col">
-                        <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto">
+                        <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto" data-pos-product-scroll>
                             <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
                                          berfungsi meski tombol Scan kamera disembunyikan
                                          (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
                             <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
 
                             <!-- Cari + Scan: satu baris untuk "mencari barang", diketik atau dipindai -->
-                            <div :class="showBarcodeScannerPosCamera || posBarcodeScanError ? 'mb-3' : 'mb-6'">
+                            <div
+                                ref="posSearchBarRef"
+                                :class="[
+                                    showBarcodeScannerPosCamera || posBarcodeScanError ? 'mb-3' : 'mb-6',
+                                    posBarsSticky
+                                        ? ['tab:sticky tab:-top-4 tab:z-20 tab:-mt-4 tab:bg-card tab:pt-4 tab:pb-2', posBarcodeScanError ? 'tab:mb-1' : 'tab:mb-4']
+                                        : '',
+                                ]"
+                            >
                                 <div class="flex gap-2">
                                     <div class="relative min-w-0 flex-1">
                                         <Search class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
@@ -4870,8 +4964,14 @@ const sendWhatsAppInvoice = () => {
                                 <span>{{ posBarcodeScanError }}</span>
                             </div>
 
-                            <!-- Category Slider -->
-                            <div v-if="props.categories.length > 0" class="relative mb-4">
+                            <!-- Category Slider (menempel di bawah kolom cari saat daftar digulir) -->
+                            <div
+                                v-if="props.categories.length > 0"
+                                :class="['mb-4', posBarsSticky ? 'tab:sticky tab:z-20 tab:mb-2 tab:bg-card tab:pb-2' : '']"
+                                :style="posBarsSticky ? { top: posCategoryStickyTop } : undefined"
+                                data-testid="pos-category-bar"
+                            >
+                                <div class="relative">
                                 <!-- Left arrow -->
                                 <button
                                     v-if="categoryCanScrollLeft"
@@ -4940,9 +5040,10 @@ const sendWhatsAppInvoice = () => {
                                 >
                                     <ChevronRight class="h-4 w-4" />
                                 </button>
+                                </div>
                             </div>
 
-                            <!-- Product Grid/List (6 per halaman) -->
+                            <!-- Product Grid/List: digulir ke bawah, potongan berikutnya dimuat otomatis -->
                             <div v-if="filteredProducts.length > 0" class="space-y-4">
                                 <div class="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3 tab:max-lg:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]! lg:grid-cols-4 2xl:grid-cols-5">
                                     <Card
@@ -5113,15 +5214,21 @@ const sendWhatsAppInvoice = () => {
                                 <!-- Sentinel: begitu terlihat, potongan produk berikutnya dirender. -->
                                 <div ref="productGridSentinel" class="h-1 w-full"></div>
 
-                                <div v-if="hasMoreProducts" class="flex justify-center pt-1">
-                                    <Button type="button" variant="outline" size="sm" class="h-9 gap-1" @click="loadMoreProducts">
-                                        <ChevronDown class="h-4 w-4" />
-                                        Tampilkan lebih banyak
-                                    </Button>
-                                </div>
-
-                                <p v-if="filteredProducts.length > visibleProducts.length" class="pt-1 text-center text-xs text-gray-500 tabular-nums">
-                                    {{ visibleProducts.length }} dari {{ filteredProducts.length }} produk
+                                <!-- Sisa produk menyusul sendiri saat digulir; tidak ada tombol yang perlu ditekan. -->
+                                <p
+                                    v-if="hasMoreProducts"
+                                    class="flex items-center justify-center gap-2 py-2 text-xs text-gray-500 tabular-nums"
+                                    data-testid="pos-products-loading"
+                                >
+                                    <span class="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-primary" />
+                                    Memuat produk lainnya… ({{ visibleProducts.length }} dari {{ filteredProducts.length }})
+                                </p>
+                                <p
+                                    v-else-if="filteredProducts.length > productChunkSize"
+                                    class="py-2 text-center text-xs text-gray-400 tabular-nums"
+                                    data-testid="pos-products-end"
+                                >
+                                    Semua {{ filteredProducts.length }} produk sudah tampil
                                 </p>
                             </div>
 
@@ -6400,6 +6507,27 @@ const sendWhatsAppInvoice = () => {
                     </Card>
                 </div>
             </div>
+
+            <!-- Kembali ke awal daftar produk: muncul setelah menggulir jauh -->
+            <Transition
+                enter-active-class="transition duration-200 ease-out"
+                enter-from-class="translate-y-2 opacity-0"
+                leave-active-class="transition duration-150 ease-in"
+                leave-to-class="translate-y-2 opacity-0"
+            >
+                <button
+                    v-if="showProductsBackToTop"
+                    type="button"
+                    class="fixed z-30 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition-colors hover:bg-slate-50 hover:text-primary"
+                    :style="productsBackToTopStyle"
+                    title="Kembali ke awal daftar produk"
+                    aria-label="Kembali ke awal daftar produk"
+                    data-testid="pos-products-top"
+                    @click="scrollProductsToTop"
+                >
+                    <ArrowUp class="h-5 w-5" />
+                </button>
+            </Transition>
 
             <!-- ═══ Mobile: Floating Cart Popup ═══ -->
             <div
