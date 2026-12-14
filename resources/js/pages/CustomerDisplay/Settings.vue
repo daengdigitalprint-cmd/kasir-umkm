@@ -234,7 +234,7 @@ const accent = computed(() => form.accent_color || DEFAULT_ACCENT);
                     </div>
                     <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
                         <li>Colok monitor kedua ke komputer kasir (mode "Extend/Perluas").</li>
-                        <li>Tekan tombol di bawah, atau ikon layar di pojok kanan atas halaman POS.</li>
+                        <li>Tekan tombol <strong>Buka layar pelanggan</strong> di bawah ini.</li>
                         <li>Geser jendelanya ke monitor kedua, lalu tekan <strong>Layar penuh</strong>.</li>
                     </ol>
                     <div class="mt-auto pt-4">

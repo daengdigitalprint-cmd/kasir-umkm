@@ -8,7 +8,7 @@
  *
  * Bila fitur mati (`config` kosong) tidak ada yang dikirim sama sekali.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 
 export interface CustomerDisplayLine {
     name: string;
@@ -100,14 +100,8 @@ function xsrfHeaders(): Record<string, string> {
     return { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '' };
 }
 
-export function useCustomerDisplay(
-    config: () => CustomerDisplayConfig | null | undefined,
-    source: () => CustomerDisplaySnapshot,
-    registerId: () => number | null | undefined,
-) {
+export function useCustomerDisplay(config: () => CustomerDisplayConfig | null | undefined, source: () => CustomerDisplaySnapshot) {
     const enabled = computed(() => !!config()?.url);
-    /** Ada layar di perangkat lain yang sedang mengambil data (diketahui dari jawaban server). */
-    const remoteConnected = ref(false);
 
     let channel: BroadcastChannel | null = null;
     let pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,7 +115,13 @@ export function useCustomerDisplay(
         const base = { ...emptyDisplayState(), ver: Date.now(), cashier: snap.cashier ?? '' };
 
         if (snap.paid) {
-            const order = lastOrder ?? { items: [], item_count: 0, totals: { ...zeroTotals(), total: snap.paid.total, due: snap.paid.total }, tax_name: '', customer: '' };
+            const order = lastOrder ?? {
+                items: [],
+                item_count: 0,
+                totals: { ...zeroTotals(), total: snap.paid.total, due: snap.paid.total },
+                tax_name: '',
+                customer: '',
+            };
             return {
                 ...base,
                 ...order,
@@ -162,9 +162,8 @@ export function useCustomerDisplay(
                 body: JSON.stringify({ state: current }),
             });
             if (!res.ok) return;
-            const data = (await res.json()) as { enabled?: boolean; remote?: boolean };
+            const data = (await res.json()) as { enabled?: boolean };
             if (data.enabled === false) serverOff = true;
-            remoteConnected.value = !!data.remote;
         } catch {
             /* offline: layar di browser yang sama tetap menerima lewat BroadcastChannel */
         }
@@ -177,31 +176,6 @@ export function useCustomerDisplay(
         // Ketukan beruntun (mis. tombol +) cukup dikirim sekali ke server.
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = setTimeout(() => void sendServer(), 300);
-    }
-
-    /**
-     * Buka jendela layar pelanggan. Bila browser mengizinkan (Window Management API),
-     * jendela langsung ditempatkan di monitor kedua; selain itu kasir tinggal menggesernya.
-     */
-    async function open(): Promise<boolean> {
-        const cfg = config();
-        if (!cfg) return false;
-        const id = registerId();
-        const url = id ? `${cfg.url}?k=${id}` : cfg.url;
-        let features = 'popup,width=1280,height=720';
-        try {
-            const w = window as Window & {
-                getScreenDetails?: () => Promise<{ currentScreen: unknown; screens: { availLeft: number; availTop: number; availWidth: number; availHeight: number }[] }>;
-            };
-            const details = await w.getScreenDetails?.();
-            const other = details?.screens.find((screen) => screen !== details.currentScreen);
-            if (other) features = `popup,left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}`;
-        } catch {
-            /* izin ditolak / tidak didukung: pakai jendela biasa */
-        }
-        const win = window.open(url, 'kasir-layar-pelanggan', features);
-        if (win) setTimeout(sendLocal, 1500);
-        return !!win;
     }
 
     let stopWatch: (() => void) | null = null;
@@ -237,5 +211,5 @@ export function useCustomerDisplay(
         channel = null;
     });
 
-    return { enabled, remoteConnected, open };
+    return { enabled };
 }
