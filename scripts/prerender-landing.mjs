@@ -17,10 +17,16 @@
  * ikut di-deploy. Jalankan ulang setiap mengubah komponen landing atau isi halaman publik.
  * Halaman selain beranda hanya disajikan bila props kontennya masih sama dengan
  * <nama>.props.json (LandingSeo::pagePrerenderHtml) — bila basi, server kembali ke CSR biasa.
+ *
+ * PENTING untuk deploy: jalankan dari folder yang SAMA dengan build klien yang di-deploy
+ * (worktree .deploy-build, berkas LF). Id CSS scoped Vue (data-v-xxxx) dihitung dari isi
+ * berkas; folder kerja Windows ber-CRLF menghasilkan id lain sehingga HTML prerender tidak
+ * cocok dengan CSS produksi (tampilan tanpa JS rusak). Skrip memeriksa ini terhadap
+ * public/build/manifest.json di folder yang sama dan gagal bila ada id yang tak ditemukan.
  */
 
 import { spawn, execSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -89,6 +95,19 @@ function stop(child) {
     }
 }
 
+// Id CSS scoped (data-v-xxxx) di HTML harus ada di CSS build klien folder ini (komponen + impornya).
+function checkScopedIds(component, html) {
+    const manifestPath = join(ROOT, 'public/build/manifest.json');
+    if (!existsSync(manifestPath)) throw new Error('public/build/manifest.json tidak ada — build klien dulu');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const entry = manifest[`resources/js/pages/${component}.vue`];
+    if (!entry) throw new Error(`${component} tidak ada di manifest`);
+    const cssFiles = [...(entry.css || []), ...(entry.imports || []).flatMap((k) => manifest[k]?.css || [])];
+    const css = cssFiles.map((f) => readFileSync(join(ROOT, 'public/build', f), 'utf8')).join('');
+    const missing = [...new Set(html.match(/data-v-[0-9a-f]{8}/g) || [])].filter((id) => !css.includes(id));
+    if (missing.length) throw new Error(`id CSS scoped ${missing.join(', ')} tidak ada di CSS build — SSR & build klien beda sumber (CRLF?)`);
+}
+
 async function render(page) {
     const res = await fetch(`http://127.0.0.1:${PORT}/render`, {
         method: 'POST',
@@ -123,6 +142,7 @@ try {
                 // (LandingSeo::pagePrerenderHtml), jadi prerender dari lokal aman dipakai di produksi.
                 inner = inner.split(SOURCE).join('__SITE_URL__');
             }
+            checkScopedIds(target.component, inner);
             for (const must of target.must) {
                 if (!inner.includes(must)) throw new Error(`Hasil prerender ${target.file} tidak memuat "${must}" — periksa error SSR`);
             }
