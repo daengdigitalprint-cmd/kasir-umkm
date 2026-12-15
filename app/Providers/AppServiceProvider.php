@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -54,6 +55,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Link aset Vite ditulis relatif (/build/assets/...), sama persis dengan yang dicari pemuat
+        // Vite (link[href="/build/..."]). Dengan URL absolut, Vite tidak mengenali CSS yang sudah
+        // dipasang server dan menambahkan salinannya di akhir <head>; urutan cascade berubah dan
+        // beranda sempat bergeser (CLS ±0,1 di desktop: menu tab dashboard kehilangan padding).
+        Vite::createAssetPathsUsing(fn (string $path, ?bool $secure = null): string => '/'.ltrim($path, '/'));
+
         // Observer untuk invalidasi cache otomatis saat data master/laporan berubah
         Transaction::observe(TransactionObserver::class);
         Product::observe(ProductObserver::class);
