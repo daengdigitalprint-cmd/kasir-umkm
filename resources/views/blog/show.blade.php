@@ -366,15 +366,14 @@
                     @foreach ($related as $rel)
                         <div class="card">
                             <a class="card-link" href="{{ route('blog.show', $rel->slug) }}">
-                                @if ($rel->featuredImageUrl())
-                                    @php $relDim = $rel->featuredImageDimensions(); @endphp
+                                @if ($relCard = $rel->featuredImageCard())
                                     <span class="thumb">
                                         <img
-                                            src="{{ $rel->featuredImageUrl() }}"
+                                            src="{{ $relCard['url'] }}"
                                             alt="{{ $rel->featuredImageAlt() }}"
-                                            @if ($relDim)
-                                                width="{{ $relDim['width'] }}"
-                                                height="{{ $relDim['height'] }}"
+                                            @if ($relCard['width'] && $relCard['height'])
+                                                width="{{ $relCard['width'] }}"
+                                                height="{{ $relCard['height'] }}"
                                             @endif
                                             loading="lazy"
                                             decoding="async"

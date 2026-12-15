@@ -140,6 +140,87 @@ class Article extends Model
         });
     }
 
+    /** Lebar versi kartu thumbnail (kartu tampil ±400 px; 800 px tetap tajam di layar 2×). */
+    public const CARD_IMAGE_WIDTH = 800;
+
+    /**
+     * Thumbnail versi kartu (WebP, lebar CARD_IMAGE_WIDTH) untuk daftar artikel di beranda & blog.
+     *
+     * Gambar unggahan bisa 2.700 px / ±500 KB, padahal kartu hanya selebar ±400 px. Versi kecil
+     * dibuat sekali (GD) ke articles/kartu/ dan dibuat ulang bila gambar aslinya diganti.
+     * Bila gagal dibuat, gambar asli yang dipakai.
+     *
+     * @return array{url: string, width: int|null, height: int|null}|null
+     */
+    public function featuredImageCard(): ?array
+    {
+        $url = $this->featuredImageUrl();
+
+        if ($url === null) {
+            return null;
+        }
+
+        $dim = $this->featuredImageDimensions();
+        $asli = ['url' => $url, 'width' => $dim['width'] ?? null, 'height' => $dim['height'] ?? null];
+
+        if ($dim === null || $dim['width'] <= self::CARD_IMAGE_WIDTH) {
+            return $asli;
+        }
+
+        $disk = Storage::disk('public');
+        $src = $disk->path($this->featured_image);
+        $rel = 'articles/kartu/'.pathinfo($this->featured_image, PATHINFO_FILENAME).'-'.self::CARD_IMAGE_WIDTH.'.webp';
+        $dst = $disk->path($rel);
+
+        if (! is_file($dst) || filemtime($dst) < (int) @filemtime($src)) {
+            if (! self::buatVersiKartu($src, $dst)) {
+                return $asli;
+            }
+        }
+
+        return [
+            'url' => asset('storage/'.$rel),
+            'width' => self::CARD_IMAGE_WIDTH,
+            // Dibulatkan ke bawah, sama seperti imagescale() GD.
+            'height' => (int) floor($dim['height'] * self::CARD_IMAGE_WIDTH / $dim['width']),
+        ];
+    }
+
+    private static function buatVersiKartu(string $src, string $dst): bool
+    {
+        if (! function_exists('imagewebp')) {
+            return false;
+        }
+
+        try {
+            $data = @file_get_contents($src);
+            $img = $data === false ? false : @imagecreatefromstring($data);
+
+            if ($img === false) {
+                return false;
+            }
+
+            $kecil = imagescale($img, self::CARD_IMAGE_WIDTH, -1, IMG_BICUBIC);
+            imagedestroy($img);
+
+            if ($kecil === false) {
+                return false;
+            }
+
+            if (! is_dir(dirname($dst))) {
+                @mkdir(dirname($dst), 0755, true);
+            }
+
+            $tmp = $dst.'.'.getmypid().'.tmp';
+            $ok = imagewebp($kecil, $tmp, 78);
+            imagedestroy($kecil);
+
+            return $ok && @rename($tmp, $dst);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /**
      * Alt thumbnail: yang diisi admin, atau disusun otomatis dari judul.
      * Tidak pernah mengembalikan string kosong selama thumbnail ada.

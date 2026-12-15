@@ -267,8 +267,10 @@ final class LandingSeo
                 ->limit($limit)
                 ->get(['title', 'slug', 'excerpt', 'published_at', 'featured_image', 'featured_image_alt', 'focus_keyword'])
                 ->map(function (\App\Models\Article $a): array {
-                    $image = $a->featuredImageUrl();
-                    $dim = $image ? $a->featuredImageDimensions() : null;
+                    // Versi kartu 800 px, bukan unggahan asli (bisa 2.700 px / ±500 KB).
+                    $card = $a->featuredImageCard();
+                    $image = $card['url'] ?? null;
+                    $dim = $card;
 
                     return [
                         'title' => (string) $a->title,

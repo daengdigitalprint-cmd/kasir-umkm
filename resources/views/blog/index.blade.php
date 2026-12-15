@@ -101,15 +101,14 @@
                         @foreach ($articles as $article)
                             <div class="card">
                                 <a class="card-link" href="{{ route('blog.show', $article->slug) }}">
-                                    @if ($article->featuredImageUrl())
-                                        @php $dim = $article->featuredImageDimensions(); @endphp
+                                    @if ($card = $article->featuredImageCard())
                                         <span class="thumb">
                                             <img
-                                                src="{{ $article->featuredImageUrl() }}"
+                                                src="{{ $card['url'] }}"
                                                 alt="{{ $article->featuredImageAlt() }}"
-                                                @if ($dim)
-                                                    width="{{ $dim['width'] }}"
-                                                    height="{{ $dim['height'] }}"
+                                                @if ($card['width'] && $card['height'])
+                                                    width="{{ $card['width'] }}"
+                                                    height="{{ $card['height'] }}"
                                                 @endif
                                                 loading="{{ $loop->first ? 'eager' : 'lazy' }}"
                                                 decoding="async"

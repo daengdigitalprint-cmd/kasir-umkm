@@ -38,25 +38,54 @@ function buatArtikelBergambar(string $judul, ?string $gambar = null, int $menitL
     ]);
 }
 
-it('memakai dimensi asli gambar pada kartu, bukan ukuran tetap', function (int $w, int $h) {
+it('memakai dimensi proporsional gambar pada kartu, bukan ukuran tetap', function (int $w, int $h, int $kw, int $kh) {
     Storage::fake('public');
 
     buatArtikelBergambar('Artikel Bergambar', simpanGambar("u-{$w}x{$h}.jpg", $w, $h));
 
     $this->get('/blog')
         ->assertOk()
-        ->assertSee('width="'.$w.'"', false)
-        ->assertSee('height="'.$h.'"', false)
+        ->assertSee('width="'.$kw.'"', false)
+        ->assertSee('height="'.$kh.'"', false)
         // Ukuran tetap lama pernah membatalkan aspect-ratio CSS lalu
         // memotong gambar; pastikan tidak kembali.
         ->assertDontSee('width="600"', false)
         ->assertDontSee('height="338"', false);
 })->with([
-    'lanskap 16:9' => [1280, 720],
-    'persegi' => [1200, 1200],
-    'panorama' => [1600, 600],
-    'potret' => [900, 1200],
+    // Lebih lebar dari 800 px -> versi kartu 800 px dengan rasio yang sama.
+    'lanskap 16:9' => [1280, 720, 800, 450],
+    'persegi' => [1200, 1200, 800, 800],
+    'panorama' => [1600, 600, 800, 300],
+    'potret' => [900, 1200, 800, 1066],
+    'kecil (tetap asli)' => [640, 360, 640, 360],
 ]);
+
+it('membuat versi kartu 800 px yang jauh lebih kecil untuk beranda dan blog', function () {
+    Storage::fake('public');
+
+    $artikel = buatArtikelBergambar('Artikel Besar', simpanGambar('besar.jpg', 2752, 1536));
+    $kartu = $artikel->featuredImageCard();
+
+    expect($kartu['width'])->toBe(800)
+        ->and($kartu['height'])->toBe(446)
+        ->and($kartu['url'])->toEndWith('/storage/articles/kartu/besar-800.webp');
+
+    Storage::disk('public')->assertExists('articles/kartu/besar-800.webp');
+    [$w, $h] = getimagesize(Storage::disk('public')->path('articles/kartu/besar-800.webp'));
+    expect([$w, $h])->toBe([800, 446]);
+
+    $this->get('/blog')->assertOk()->assertSee('articles/kartu/besar-800.webp', false);
+    expect(\App\Support\LandingSeo::latestArticles()[0]['image'])->toEndWith('articles/kartu/besar-800.webp');
+});
+
+it('memakai gambar asli bila versi kartu tidak bisa dibuat', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('articles/rusak.jpg', 'bukan gambar');
+
+    $artikel = buatArtikelBergambar('Artikel Rusak', 'articles/rusak.jpg');
+
+    expect($artikel->featuredImageCard()['url'])->toEndWith('/storage/articles/rusak.jpg');
+});
 
 it('tidak memotong thumbnail kartu', function () {
     Storage::fake('public');
