@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
+use App\Services\Geocoding\ReverseGeocoder;
 use App\Support\DeliveryFeatures;
 use App\Support\ScanMejaAppearance;
 use App\Support\UpsellSuggestions;
@@ -99,6 +100,30 @@ class GuestDeliveryController extends Controller
         ]);
     }
 
+    /**
+     * Titik peta → teks alamat untuk mengisi form. POST /api/guest/geocode/reverse
+     * (POST supaya koordinat rumah pembeli tidak tercatat di log akses sebagai query string.)
+     * Hanya untuk toko yang pesan antarnya aktif, supaya endpoint ini tidak jadi layanan
+     * alamat gratis bagi pihak lain. Alamat tidak ditemukan bukan galat: pembeli mengetik sendiri.
+     */
+    public function reverseGeocode(Request $request, ReverseGeocoder $geocoder): JsonResponse
+    {
+        $validated = $request->validate([
+            'store_slug' => 'required|string|max:255',
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+
+        [$store] = \App\Support\StoreLink::resolve($validated['store_slug']);
+        if (! $store || ! $store->is_active || ! DeliveryFeatures::selfOrderEnabled($store)) {
+            return response()->json(['error' => 'Pesan antar sedang tidak tersedia untuk toko ini.'], 403);
+        }
+
+        return response()->json([
+            'address' => $geocoder->lookup((float) $validated['lat'], (float) $validated['lng']),
+        ]);
+    }
+
     /** Buat pesanan antar dari pelanggan. POST /api/guest/delivery-order */
     public function store(Request $request): JsonResponse
     {
@@ -107,6 +132,9 @@ class GuestDeliveryController extends Controller
             'recipient_name' => 'required|string|min:2|max:120',
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+\-\s().]{8,30}$/'],
             'address' => 'required|string|min:10|max:500',
+            // Titik peta opsional; bila dikirim harus sepasang dan berada di rentang bumi.
+            'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90',
+            'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
             'notes' => 'nullable|string|max:500',
             'payment_method' => 'nullable|string|in:cash,qris,ewallet,transfer,bank_transfer',
             'items' => 'required|array|min:1|max:50',
@@ -119,6 +147,8 @@ class GuestDeliveryController extends Controller
             'phone.regex' => 'Nomor HP tidak valid.',
             'address.required' => 'Alamat pengantaran wajib diisi.',
             'address.min' => 'Alamat pengantaran terlalu singkat. Tulis lengkap dengan patokan.',
+            'latitude.*' => 'Titik peta tidak valid. Pilih ulang titik di peta.',
+            'longitude.*' => 'Titik peta tidak valid. Pilih ulang titik di peta.',
         ]);
 
         // Halaman yang masih terbuka saat tautan toko diganti mengirim slug lama: tetap dikenali.
@@ -177,8 +207,10 @@ class GuestDeliveryController extends Controller
         $phone = trim($validated['phone']);
         $address = trim($validated['address']);
         $notes = isset($validated['notes']) ? trim($validated['notes']) : '';
+        $latitude = isset($validated['latitude']) ? round((float) $validated['latitude'], 7) : null;
+        $longitude = isset($validated['longitude']) ? round((float) $validated['longitude'], 7) : null;
 
-        $transaction = DB::transaction(function () use ($store, $itemData, $subtotal, $fee, $total, $paymentMethod, $recipient, $phone, $address, $notes) {
+        $transaction = DB::transaction(function () use ($store, $itemData, $subtotal, $fee, $total, $paymentMethod, $recipient, $phone, $address, $notes, $latitude, $longitude) {
             $txn = Transaction::create([
                 'store_id' => $store->id,
                 'user_id' => null, // Pesanan tamu — belum ada kasir yang menangani
@@ -213,6 +245,8 @@ class GuestDeliveryController extends Controller
                 'recipient_name' => $recipient,
                 'phone' => $phone,
                 'address' => $address,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
                 'delivery_fee' => $fee,
                 'status' => DeliveryOrder::STATUS_PENDING,
                 'notes' => $notes !== '' ? $notes : null,

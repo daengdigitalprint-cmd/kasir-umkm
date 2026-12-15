@@ -12,7 +12,7 @@
     $jsonFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $og = \App\Support\LandingSeo::openGraphImage();
     $title = 'Aplikasi Kasir per Kota di Indonesia | Kasir UMKM';
-    $description = 'Aplikasi kasir Kasir UMKM untuk usaha di berbagai kota: contoh jenis usaha, tantangan kasir, dan alur harian yang khas tiap kota. Bisa dipakai di seluruh Indonesia.';
+    $description = 'Kasir UMKM untuk usaha di berbagai kota: contoh jenis usaha, tantangan kasir, dan alur harian khas tiap kota. Bisa dipakai di seluruh Indonesia.';
     $jamLayanan = \App\Support\KotaLayanan::jamLayanan('WITA');
 
     $faq = [

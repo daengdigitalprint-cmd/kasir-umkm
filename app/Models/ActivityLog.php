@@ -2,11 +2,30 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ActivityLog extends Model
 {
+    use MassPrunable;
+
+    /**
+     * Log yang boleh dihapus oleh `model:prune` (terjadwal harian): lebih tua dari
+     * ACTIVITY_LOG_RETENTION_DAYS. Tanpa nilai itu tidak ada yang dihapus (simpan selamanya).
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        $days = (int) config('activity_log.retention_days');
+
+        return $days > 0
+            ? static::query()->where('created_at', '<', now()->subDays($days))
+            : static::query()->whereRaw('1 = 0');
+    }
+
     protected $fillable = [
         'store_id',
         'user_id',

@@ -15,6 +15,8 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DeliveryFeatures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 uses(RefreshDatabase::class);
 
@@ -415,4 +417,104 @@ it('menampilkan halaman status pesanan antar untuk pelanggan', function () {
     // Token tidak berlaku di tautan toko lain.
     [$other] = dsoShop();
     $this->get("/antar/{$other->slug}/status/{$token}")->assertNotFound();
+});
+
+// ── Titik peta alamat ──────────────────────────────────────────────────────
+
+it('menyimpan titik peta pesanan antar dan menampilkannya ke kasir', function () {
+    [$store, $admin, $product] = dsoShop();
+
+    $order = dsoPlace($store, $product, ['latitude' => -5.14772345678, 'longitude' => 119.43273456789]);
+
+    expect($order->latitude)->toBe(-5.1477235)
+        ->and($order->longitude)->toBe(119.4327346);
+
+    $this->actingAs($admin)->get('/deliveries')
+        ->assertInertia(fn ($page) => $page
+            ->where('orders.data.0.latitude', -5.1477235)
+            ->where('orders.data.0.longitude', 119.4327346));
+});
+
+it('tetap menerima pesanan antar tanpa titik peta', function () {
+    [$store, , $product] = dsoShop();
+
+    $order = dsoPlace($store, $product);
+
+    expect($order->latitude)->toBeNull()->and($order->longitude)->toBeNull();
+});
+
+it('menolak titik peta yang tidak valid atau tidak sepasang', function (array $point) {
+    [$store, , $product] = dsoShop();
+
+    $this->postJson('/api/guest/delivery-order', dsoPayload($store, $product, $point))->assertStatus(422);
+
+    expect(DeliveryOrder::query()->count())->toBe(0);
+})->with([
+    'lintang di luar rentang' => [['latitude' => 95, 'longitude' => 119.4]],
+    'bujur di luar rentang' => [['latitude' => -5.1, 'longitude' => 181]],
+    'hanya lintang' => [['latitude' => -5.1]],
+    'bukan angka' => [['latitude' => 'abc', 'longitude' => 'def']],
+]);
+
+it('mengubah titik peta menjadi alamat dan mengingat hasilnya', function () {
+    [$store] = dsoShop();
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response([
+        'display_name' => 'Jalan Melati, Tamalanrea, Makassar, Sulawesi Selatan, Sulawesi, 90245, Indonesia',
+        'address' => [
+            'road' => 'Jalan Melati', 'house_number' => '5', 'village' => 'Tamalanrea Indah',
+            'city_district' => 'Tamalanrea', 'city' => 'Makassar', 'state' => 'Sulawesi Selatan', 'postcode' => '90245',
+        ],
+    ])]);
+    $point = ['store_slug' => $store->slug, 'lat' => -5.1477, 'lng' => 119.4327];
+
+    $this->postJson('/api/guest/geocode/reverse', $point)
+        ->assertOk()
+        ->assertJson(['address' => 'Jalan Melati No. 5, Tamalanrea Indah, Tamalanrea, Makassar, Sulawesi Selatan, 90245']);
+    // Titik yang sama (pembulatan ±11 m) tidak memanggil penyedia lagi.
+    $this->postJson('/api/guest/geocode/reverse', ['lat' => -5.14771, 'lng' => 119.43269] + $point)->assertOk();
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn ($request) => $request->hasHeader('User-Agent')
+        && str_contains($request->url(), 'lat=-5.1477')
+        && $request->header('Accept-Language')[0] === 'id');
+});
+
+it('tidak menggagalkan form bila alamat dari titik peta tidak didapat', function () {
+    [$store] = dsoShop();
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::sequence()
+        ->push('down', 503)
+        ->push(['display_name' => 'Jalan Mawar, Makassar'])]);
+
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $store->slug, 'lat' => -5.1, 'lng' => 119.4])
+        ->assertOk()
+        ->assertExactJson(['address' => null]);
+
+    // Kegagalan tidak di-cache: percobaan berikutnya (setelah jeda batas penyedia) bertanya lagi.
+    RateLimiter::clear('geocoding:nominatim');
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $store->slug, 'lat' => -5.1, 'lng' => 119.4])
+        ->assertJson(['address' => 'Jalan Mawar, Makassar']);
+});
+
+it('membatasi permintaan ke penyedia alamat satu per detik untuk seluruh aplikasi', function () {
+    [$store] = dsoShop();
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response(['display_name' => 'Jalan Anggrek, Makassar'])]);
+
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $store->slug, 'lat' => -5.1, 'lng' => 119.4])
+        ->assertJson(['address' => 'Jalan Anggrek, Makassar']);
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $store->slug, 'lat' => -5.2, 'lng' => 119.5])
+        ->assertOk()
+        ->assertExactJson(['address' => null]);
+
+    Http::assertSentCount(1);
+});
+
+it('menolak permintaan alamat untuk toko tanpa pesan antar dan titik di luar rentang', function () {
+    [$closed] = dsoShop(selfOrder: false);
+    [$open] = dsoShop();
+    Http::fake();
+
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $closed->slug, 'lat' => -5.1, 'lng' => 119.4])->assertForbidden();
+    $this->postJson('/api/guest/geocode/reverse', ['store_slug' => $open->slug, 'lat' => 91, 'lng' => 119.4])->assertStatus(422);
+
+    Http::assertNothingSent();
 });

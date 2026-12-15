@@ -171,7 +171,7 @@ const shareLink = computed(() => (props.modelValue ? stampCardShareLink(props.mo
                     <Loader2 v-if="loading" class="h-4 w-4 animate-spin" /><Search v-else class="h-4 w-4" /> Cari
                 </button>
             </div>
-            <BarcodeScanner v-if="showScanner" mode="camera" @scanned="onScanned" @error="(m) => toastError(m)" />
+            <BarcodeScanner v-if="showScanner" mode="camera" auto-start @scanned="onScanned" @error="(m) => toastError(m)" @close="showScanner = false" />
             <div v-if="notFound" class="space-y-2 rounded-lg bg-white p-2">
                 <div class="text-xs text-gray-600">Nomor ini belum terdaftar. Daftarkan sekarang supaya dapat stempel:</div>
                 <div class="flex gap-2">

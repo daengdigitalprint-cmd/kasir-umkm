@@ -69,14 +69,7 @@ class TableOrderController extends Controller
                         ->orWhere('payment_details->source', 'scan_meja');
                 })
                 ->count(),
-            'pending' => Transaction::where('store_id', $store->id)
-                ->where('order_type', 'dine_in')
-                ->where('order_status', 'pending')
-                ->where(function ($q) {
-                    $q->whereJsonContains('payment_details->source', 'scan_meja')
-                        ->orWhere('payment_details->source', 'scan_meja');
-                })
-                ->count(),
+            'pending' => TableOrders::pendingCount($store->id),
             'accepted' => TableOrders::unpaidCount($store->id),
             'serving' => Transaction::where('store_id', $store->id)->where('order_type', 'dine_in')->where('order_status', 'serving')->where('payment_details->source', 'scan_meja')->count(),
             'ready' => Transaction::where('store_id', $store->id)->where('order_type', 'dine_in')->where('order_status', 'ready')->where('payment_details->source', 'scan_meja')->count(),

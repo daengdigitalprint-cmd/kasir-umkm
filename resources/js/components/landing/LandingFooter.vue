@@ -129,11 +129,11 @@ const channels: { icon: string; label: string; href: string; external: boolean; 
                                         ><a href="mailto:info@kasirumkm.web.id">info@kasirumkm.web.id</a>
                                     </li>
                                     <li>
-                                        <span><i class="fa-solid fa-location-dot"></i></span
-                                        ><span>Jl. Benteng Somba Opu, Tanjung Permai No 30 Gowa, Sulawesi Selatan</span>
+                                        <span class="flex-shrink-0"><i class="fa-solid fa-location-dot"></i></span
+                                        ><p class="mb-0">Jl. Benteng Somba Opu, Tanjung Permai No 30 Gowa, Sulawesi Selatan</p>
                                     </li>
                                     <li>
-                                        <span><i class="fa-solid fa-clock"></i></span><span>Senin – Jumat, 08.00 – 17.00 WITA</span>
+                                        <span class="flex-shrink-0"><i class="fa-solid fa-clock"></i></span><p class="mb-0">Senin – Jumat, 08.00 – 17.00 WITA</p>
                                     </li>
                                 </ul>
                             </div>

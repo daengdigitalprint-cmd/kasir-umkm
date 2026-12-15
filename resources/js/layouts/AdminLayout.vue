@@ -4,6 +4,7 @@ import UnclosedPeriodBanner from '@/components/UnclosedPeriodBanner.vue';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import MainMenu from '@/components/MainMenu.vue';
 import ConnectionStatus from '@/components/ConnectionStatus.vue';
+import IncomingOrderNotifier from '@/components/IncomingOrderNotifier.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -13,6 +14,7 @@ import { resolveProfileImageSrc } from '@/lib/profileAvatar';
 import { toastWarning } from '@/lib/swal';
 import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { BarChart3, Bell, CalendarCheck, Crown, History, Home, Menu, Package, Settings, ShoppingCart, Store, Users, UsersRound, X, PanelLeft, Shirt, ReceiptText, Clock, ArrowRightLeft, Boxes, ClipboardCheck } from 'lucide-vue-next';
+import { useElementSize } from '@vueuse/core';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface AccessibleStoreRow {
@@ -120,6 +122,60 @@ const ownerHrHref = computed(() => {
     // Pengajuan hanya di outlet lain: buka Dashboard Owner (kartu SDM per outlet).
     return attendanceEnabled.value ? '/attendance/report' : '/owner/dashboard';
 });
+
+// --- Menu bawah HP: bar berlekuk dengan tombol tengah mengambang ---
+const bottomNavRef = ref<HTMLElement | null>(null);
+const { width: bottomNavWidth } = useElementSize(bottomNavRef);
+/** Lekukan hanya digambar bila peran ini memang punya tombol tengah. */
+const hasCenterAction = computed(() => {
+    if (isOwner.value) return canPos.value;
+    if (isCashier.value) return true;
+    if (isWarehouseStaff.value) return menuAllowed('stock_transfers');
+    return canPos.value || canInventory.value;
+});
+/** Bentuk bar: sudut atas membulat, tepi atas sedikit menanjak ke tengah, lalu melekuk mengikuti tombol. */
+const bottomNavPath = computed(() => {
+    const w = Math.round(bottomNavWidth.value);
+    if (w <= 0) return '';
+    const h = 80;
+    const r = 22;
+    if (!hasCenterAction.value) {
+        return `M0 ${h}V${r}Q0 0 ${r} 0H${w - r}Q${w} 0 ${w} ${r}V${h}Z`;
+    }
+    const cx = w / 2;
+    const cy = 4; // pusat tombol tengah (tombol 56px, menonjol 24px di atas bar)
+    const R = 35; // jari-jari lekukan = tombol + celah 7px
+    const f = 12; // pembulatan bahu lekukan
+    const s = 7; // turunnya tepi atas di sisi luar
+    const d = Math.sqrt((R + f) ** 2 - (f - cy) ** 2);
+    const k = R / (R + f);
+    const tx = d * k;
+    const ty = cy + (f - cy) * k;
+    const yr = s * (1 - r / (cx - d));
+    const n = (v: number) => Number(v.toFixed(2));
+    return [
+        `M0 ${h}V${s + r}`,
+        `Q0 ${s} ${r} ${n(yr)}`,
+        `L${n(cx - d)} 0`,
+        `A${f} ${f} 0 0 1 ${n(cx - tx)} ${n(ty)}`,
+        `A${R} ${R} 0 0 0 ${n(cx + tx)} ${n(ty)}`,
+        `A${f} ${f} 0 0 1 ${n(cx + d)} 0`,
+        `L${w - r} ${n(yr)}`,
+        `Q${w} ${s} ${w} ${s + r}`,
+        `V${h}Z`,
+    ].join('');
+});
+/** Item menu bawah: yang aktif berwarna utama dengan titik penanda di bawahnya. */
+const bottomNavItem = (active: boolean) => [
+    'relative flex min-w-0 shrink flex-col items-center justify-center h-16 w-16 px-1',
+    active
+        ? "text-primary after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-primary after:content-['']"
+        : 'text-slate-400 hover:text-slate-700',
+];
+const bottomNavCenter =
+    'relative flex items-center justify-center h-14 w-14 p-0 rounded-full text-white shadow-none transition-transform active:scale-95';
+/** Tombol tengah: warna utama aplikasi, tanpa bayangan. */
+const bottomNavCenterPrimary = 'bg-primary hover:bg-primary/90';
 
 function onSwitchStore(ev: Event) {
     const el = ev.target as HTMLSelectElement;
@@ -325,6 +381,8 @@ const isCurrentRoute = (href: string) => {
     </Head>
 
     <div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+        <!-- Popup + bunyi pesanan online baru; ikut tampil di POS layar penuh -->
+        <IncomingOrderNotifier v-if="canPos" />
         <!-- Mobile Header -->
         <!-- Disembunyikan saat desktop sidebar terlihat (landscape di tablet) -->
         <div 
@@ -337,18 +395,6 @@ const isCurrentRoute = (href: string) => {
                         <img src="/logo-kasir-umkm.png?v=2" alt="Kasir UMKM by MaccaPOS" style="height:44px;width:auto" />
                     </div>
                     <div class="flex items-center gap-2">
-                        <Button
-                            v-if="pendingIncomingCount > 0"
-                            variant="ghost"
-                            size="sm"
-                            class="relative size-9 rounded-2xl p-0 text-orange-600"
-                            title="Pesanan masuk"
-                            @click="openIncomingOrders"
-                        >
-                            <Bell class="h-5 w-5" />
-                            <span class="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-[10px] font-bold leading-5 text-white">{{ pendingIncomingCount > 99 ? '99+' : pendingIncomingCount }}</span>
-                            <span class="sr-only">{{ pendingIncomingCount }} pesanan masuk</span>
-                        </Button>
                         <Button
                             v-if="pendingIncomingCount > 0"
                             variant="ghost"
@@ -673,91 +719,123 @@ const isCurrentRoute = (href: string) => {
             </div>
         </div>
 
-        <!-- Mobile Bottom Nav -->
+        <!-- Mobile Bottom Nav: bar berlekuk, tombol tengah mengambang di dalam lekukan -->
         <!-- Disembunyikan di mode landscape pada mobile/tablet -->
-        <div 
-            class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 z-30 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] selection:bg-transparent transition-opacity duration-200"
+        <div
+            ref="bottomNavRef"
+            class="lg:hidden fixed bottom-0 left-0 right-0 z-30 selection:bg-transparent transition-opacity duration-200"
             :class="{
                 'opacity-0 pointer-events-none': (isLandscape && isMobileOrTablet) || props.fullscreen,
                 hidden: props.hideBottomNav || showDesktopSidebar,
             }"
         >
+            <!-- Latar bar (bentuk dihitung dari lebar layar) -->
+            <svg
+                v-if="bottomNavPath"
+                class="pointer-events-none absolute inset-0 h-full w-full overflow-visible drop-shadow-[0_-6px_14px_rgba(15,23,42,0.08)]"
+                aria-hidden="true"
+            >
+                <path :d="bottomNavPath" class="fill-white stroke-slate-200/80" stroke-width="1" />
+            </svg>
+
             <!-- Owner Mobile Nav -->
-            <div v-if="isOwner" class="flex items-center justify-around h-20 px-4">
-                <Button :as="Link" href="/owner/dashboard" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/owner/dashboard') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
-                    <Crown class="!h-6 !w-6 mb-1" />
-                    <span class="text-[10px] font-bold">Dashboard</span>
-                </Button>
-                <!-- SDM (absensi & gaji) menggantikan Produk bila modul absensi aktif; badge = pengajuan menunggu -->
-                <Button
-                    v-if="ownerHrEnabled"
-                    :as="Link"
-                    :href="ownerHrHref"
-                    variant="ghost"
-                    :class="['relative flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/attendance') || isCurrentRoute('/payroll') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']"
-                >
-                    <UsersRound class="!h-6 !w-6 mb-1" />
-                    <span class="text-[10px] font-bold">SDM</span>
-                    <span
-                        v-if="ownerHrPending > 0"
-                        class="absolute right-2 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white"
+            <div v-if="isOwner" class="relative flex items-center h-20 px-1 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/owner/dashboard" variant="ghost" :class="bottomNavItem(isCurrentRoute('/owner/dashboard'))">
+                        <Crown class="!h-6 !w-6 mb-1" />
+                        <span class="text-[10px] font-bold">Dashboard</span>
+                    </Button>
+                    <!-- SDM (absensi & gaji) menggantikan Produk bila modul absensi aktif; badge = pengajuan menunggu -->
+                    <Button
+                        v-if="ownerHrEnabled"
+                        :as="Link"
+                        :href="ownerHrHref"
+                        variant="ghost"
+                        :class="bottomNavItem(isCurrentRoute('/attendance') || isCurrentRoute('/payroll'))"
                     >
-                        {{ ownerHrPending > 99 ? '99+' : ownerHrPending }}
-                    </span>
-                </Button>
-                <Button v-else :as="Link" href="/products" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/products') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
-                    <Package class="!h-6 !w-6 mb-1" />
-                    <span class="text-[10px] font-bold">Produk</span>
-                </Button>
-                <Button :as="Link" href="/reports" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/reports') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
-                    <BarChart3 class="!h-6 !w-6 mb-1" />
-                    <span class="text-[10px] font-bold">Laporan</span>
-                </Button>
-                <Button :as="Link" href="/settings" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/settings') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
-                    <Settings class="!h-6 !w-6 mb-1" />
-                    <span class="text-[10px] font-bold">Pengaturan</span>
-                </Button>
+                        <UsersRound class="!h-6 !w-6 mb-1" />
+                        <span class="text-[10px] font-bold">SDM</span>
+                        <span
+                            v-if="ownerHrPending > 0"
+                            class="absolute right-2 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white"
+                        >
+                            {{ ownerHrPending > 99 ? '99+' : ownerHrPending }}
+                        </span>
+                    </Button>
+                    <Button v-else :as="Link" href="/products" variant="ghost" :class="bottomNavItem(isCurrentRoute('/products'))">
+                        <Package class="!h-6 !w-6 mb-1" />
+                        <span class="text-[10px] font-bold">Produk</span>
+                    </Button>
+                </div>
+
+                <!-- Ruang untuk lekukan + tombol Kasir (owner juga bisa berjualan) -->
+                <div v-if="canPos" class="w-[88px] shrink-0" aria-hidden="true"></div>
+                <div v-if="canPos" class="absolute left-1/2 -top-6 -translate-x-1/2">
+                    <Button
+                        :as="Link"
+                        :href="laundryEnabled ? '/laundry-orders' : '/pos'"
+                        :aria-label="laundryEnabled ? 'Order laundry' : 'Kasir'"
+                        :class="[bottomNavCenter, bottomNavCenterPrimary]"
+                    >
+                        <Shirt v-if="laundryEnabled" class="!h-6 !w-6" />
+                        <ShoppingCart v-else class="!h-6 !w-6" />
+                    </Button>
+                </div>
+
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/reports" variant="ghost" :class="bottomNavItem(isCurrentRoute('/reports'))">
+                        <BarChart3 class="!h-6 !w-6 mb-1" />
+                        <span class="text-[10px] font-bold">Laporan</span>
+                    </Button>
+                    <Button :as="Link" href="/settings" variant="ghost" :class="bottomNavItem(isCurrentRoute('/settings'))">
+                        <Settings class="!h-6 !w-6 mb-1" />
+                        <span class="text-[10px] font-bold">Pengaturan</span>
+                    </Button>
+                </div>
             </div>
 
             <!-- Non-Owner Mobile Nav -->
             <!-- Kasir: 5 menu (dinamis berdasarkan status modul absensi) -->
-            <div v-else-if="isCashier" class="flex items-center justify-between h-20 px-2 sm:px-6">
-                <div class="flex items-center space-x-1">
-                    <Button :as="Link" href="/dashboard" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/dashboard') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+            <div v-else-if="isCashier" class="relative flex items-center h-20 px-1 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/dashboard" variant="ghost" :class="bottomNavItem(isCurrentRoute('/dashboard'))">
                         <Home class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Beranda</span>
                     </Button>
                     <!-- Absensi: tampil jika modul aktif -->
-                    <Button v-if="attendanceEnabled" :as="Link" href="/attendance" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/attendance') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-if="attendanceEnabled" :as="Link" href="/attendance" variant="ghost" :class="bottomNavItem(isCurrentRoute('/attendance'))">
                         <CalendarCheck class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Absensi</span>
                     </Button>
                     <!-- Shift: tampil jika modul absensi tidak aktif -->
-                    <Button v-else :as="Link" href="/cash-shifts" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/cash-shifts') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-else :as="Link" href="/cash-shifts" variant="ghost" :class="bottomNavItem(isCurrentRoute('/cash-shifts'))">
                         <Clock class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Shift</span>
                     </Button>
                 </div>
 
-                <!-- POS (tombol floating) -->
-                <div class="flex flex-col items-center relative -top-6">
-                    <Button :as="Link" href="/pos" class="flex flex-col items-center justify-center h-16 w-16 rounded-full shadow-lg shadow-primary/30 bg-primary hover:bg-primary/90 text-white border-[6px] border-white">
+                <!-- Ruang untuk lekukan -->
+                <div class="w-[88px] shrink-0" aria-hidden="true"></div>
+
+                <!-- POS (tombol mengambang di lekukan) -->
+                <div class="absolute left-1/2 -top-6 -translate-x-1/2">
+                    <Button :as="Link" href="/pos" aria-label="Kasir" :class="[bottomNavCenter, bottomNavCenterPrimary]">
                         <ShoppingCart class="!h-6 !w-6" />
                     </Button>
                 </div>
 
-                <div class="flex items-center space-x-1">
-                    <Button :as="Link" href="/pos/transactions" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/pos/transactions') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/pos/transactions" variant="ghost" :class="bottomNavItem(isCurrentRoute('/pos/transactions'))">
                         <ReceiptText class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Riwayat</span>
                     </Button>
                     <!-- Absensi aktif: Setelan diganti Stok agar tetap 5 menu -->
-                    <Button v-if="attendanceEnabled" :as="Link" href="/stock-overview" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/stock-overview') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-if="attendanceEnabled" :as="Link" href="/stock-overview" variant="ghost" :class="bottomNavItem(isCurrentRoute('/stock-overview'))">
                         <History class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Stok</span>
                     </Button>
                     <!-- Absensi tidak aktif: tampilkan Setelan -->
-                    <Button v-else :as="Link" href="/settings" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/settings') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-else :as="Link" href="/settings" variant="ghost" :class="bottomNavItem(isCurrentRoute('/settings'))">
                         <Settings class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Setelan</span>
                     </Button>
@@ -765,25 +843,28 @@ const isCurrentRoute = (href: string) => {
             </div>
 
             <!-- Admin gudang: Beranda · Stok · Transfer (tengah) · Opname · Riwayat -->
-            <div v-else-if="isWarehouseStaff" class="flex items-center justify-between h-20 px-2 sm:px-6">
-                <div class="flex items-center space-x-1">
-                    <Button :as="Link" href="/dashboard" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/dashboard') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+            <div v-else-if="isWarehouseStaff" class="relative flex items-center h-20 px-1 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/dashboard" variant="ghost" :class="bottomNavItem(isCurrentRoute('/dashboard'))">
                         <Home class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Beranda</span>
                     </Button>
-                    <Button v-if="menuAllowed('stock_overview')" :as="Link" href="/stock-overview" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/stock-overview') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-if="menuAllowed('stock_overview')" :as="Link" href="/stock-overview" variant="ghost" :class="bottomNavItem(isCurrentRoute('/stock-overview'))">
                         <Boxes class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Stok</span>
                     </Button>
                 </div>
 
+                <!-- Ruang untuk lekukan -->
+                <div v-if="menuAllowed('stock_transfers')" class="w-[88px] shrink-0" aria-hidden="true"></div>
+
                 <!-- Transfer stok (tombol tengah), dengan penanda kiriman yang menunggu diterima -->
-                <div v-if="menuAllowed('stock_transfers')" class="flex flex-col items-center relative -top-6">
+                <div v-if="menuAllowed('stock_transfers')" class="absolute left-1/2 -top-6 flex -translate-x-1/2 flex-col items-center">
                     <Button
                         :as="Link"
                         href="/stock-transfers"
                         aria-label="Transfer stok"
-                        class="relative flex flex-col items-center justify-center h-16 w-16 rounded-full shadow-lg shadow-primary/30 bg-primary hover:bg-primary/90 text-white border-[6px] border-white"
+                        :class="[bottomNavCenter, bottomNavCenterPrimary]"
                     >
                         <ArrowRightLeft class="!h-6 !w-6" />
                         <span
@@ -791,15 +872,15 @@ const isCurrentRoute = (href: string) => {
                             class="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white"
                         >{{ incomingTransfers }}</span>
                     </Button>
-                    <span class="mt-0.5 text-[10px] font-bold text-slate-600">Transfer</span>
+                    <span class="mt-3 text-[10px] font-bold text-slate-600">Transfer</span>
                 </div>
 
-                <div class="flex items-center space-x-1">
-                    <Button v-if="menuAllowed('stock_opnames')" :as="Link" href="/stock-opnames" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/stock-opnames') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button v-if="menuAllowed('stock_opnames')" :as="Link" href="/stock-opnames" variant="ghost" :class="bottomNavItem(isCurrentRoute('/stock-opnames'))">
                         <ClipboardCheck class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Opname</span>
                     </Button>
-                    <Button v-if="menuAllowed('stock_movements')" :as="Link" href="/stock-movements" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/stock-movements') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+                    <Button v-if="menuAllowed('stock_movements')" :as="Link" href="/stock-movements" variant="ghost" :class="bottomNavItem(isCurrentRoute('/stock-movements'))">
                         <History class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Riwayat</span>
                     </Button>
@@ -807,9 +888,9 @@ const isCurrentRoute = (href: string) => {
             </div>
 
             <!-- Non-Kasir / Non-Owner: footer default -->
-            <div v-else-if="!isOwner" class="flex items-center justify-between h-20 px-2 sm:px-6">
-                <div class="flex items-center space-x-1">
-                    <Button :as="Link" href="/dashboard" variant="ghost" :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/dashboard') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']">
+            <div v-else-if="!isOwner" class="relative flex items-center h-20 px-1 sm:px-6">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
+                    <Button :as="Link" href="/dashboard" variant="ghost" :class="bottomNavItem(isCurrentRoute('/dashboard'))">
                         <Home class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Beranda</span>
                     </Button>
@@ -818,20 +899,24 @@ const isCurrentRoute = (href: string) => {
                         :as="Link"
                         href="/products"
                         variant="ghost"
-                        :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/products') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']"
+                        :class="bottomNavItem(isCurrentRoute('/products'))"
                     >
                         <Package class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Produk</span>
                     </Button>
                 </div>
-                
+
+                <!-- Ruang untuk lekukan -->
+                <div v-if="hasCenterAction" class="w-[88px] shrink-0" aria-hidden="true"></div>
+
                 <!-- POS (kasir/manajer/admin) atau pintu stok (admin gudang) -->
-                <div class="flex flex-col items-center relative -top-6">
+                <div class="absolute left-1/2 -top-6 -translate-x-1/2">
                     <Button
                         v-if="canPos && laundryEnabled"
                         :as="Link"
                         href="/laundry-orders"
-                        class="flex flex-col items-center justify-center h-16 w-16 rounded-full shadow-lg shadow-primary/30 bg-primary hover:bg-primary/90 text-white border-[6px] border-white"
+                        aria-label="Order laundry"
+                        :class="[bottomNavCenter, bottomNavCenterPrimary]"
                     >
                         <Shirt class="!h-6 !w-6" />
                     </Button>
@@ -839,7 +924,8 @@ const isCurrentRoute = (href: string) => {
                         v-else-if="canPos"
                         :as="Link"
                         href="/pos"
-                        class="flex flex-col items-center justify-center h-16 w-16 rounded-full shadow-lg shadow-primary/30 bg-primary hover:bg-primary/90 text-white border-[6px] border-white"
+                        aria-label="Kasir"
+                        :class="[bottomNavCenter, bottomNavCenterPrimary]"
                     >
                         <ShoppingCart class="!h-6 !w-6" />
                     </Button>
@@ -847,19 +933,20 @@ const isCurrentRoute = (href: string) => {
                         v-else-if="canInventory"
                         :as="Link"
                         href="/stock-movements"
-                        class="flex flex-col items-center justify-center h-16 w-16 rounded-full shadow-lg shadow-slate-400/30 bg-slate-800 hover:bg-slate-900 text-white border-[6px] border-white"
+                        aria-label="Riwayat stok"
+                        :class="[bottomNavCenter, 'bg-slate-800 hover:bg-slate-900']"
                     >
                         <History class="!h-6 !w-6" />
                     </Button>
                 </div>
 
-                <div class="flex items-center space-x-1">
+                <div class="flex min-w-0 flex-1 items-center justify-evenly">
                     <Button
                         v-if="canBackoffice"
                         :as="Link"
                         href="/customers"
                         variant="ghost"
-                        :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/customers') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']"
+                        :class="bottomNavItem(isCurrentRoute('/customers'))"
                     >
                         <Users class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Member</span>
@@ -869,7 +956,7 @@ const isCurrentRoute = (href: string) => {
                         :as="Link"
                         href="/reports"
                         variant="ghost"
-                        :class="['flex flex-col items-center justify-center h-16 w-16 px-1', isCurrentRoute('/reports') ? 'text-primary' : 'text-slate-400 hover:text-slate-700']"
+                        :class="bottomNavItem(isCurrentRoute('/reports'))"
                     >
                         <BarChart3 class="!h-6 !w-6 mb-1" />
                         <span class="text-[10px] font-bold">Laporan</span>

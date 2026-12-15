@@ -429,7 +429,8 @@ class AttendanceApiController extends Controller
     private function candidateEmployees(User $user)
     {
         $employees = Employee::query()
-            ->with('store')
+            // Add-on absensi dibaca dari grup usaha (organization) tiap outlet.
+            ->with('store.organization')
             ->where('user_id', $user->id)
             ->where('is_active', true)
             ->orderBy('id')

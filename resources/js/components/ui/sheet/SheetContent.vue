@@ -30,6 +30,16 @@ const emits = defineEmits<DialogContentEmits>()
 const delegatedProps = reactiveOmit(props, 'class', 'side')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+/**
+ * SweetAlert (peringatan/konfirmasi) tampil di luar panel ini. Mengeklik atau memfokuskannya
+ * bukan berarti pengguna ingin menutup panel, jadi jangan dianggap "interaksi di luar".
+ */
+function keepOpenForAlert(event: Event) {
+  const original = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent
+  const target = (original?.target ?? event.target) as HTMLElement | null
+  if (target?.closest?.('.swal2-container')) event.preventDefault()
+}
 </script>
 
 <template>
@@ -49,6 +59,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           && 'data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t',
         props.class)"
       v-bind="{ ...forwarded, ...$attrs }"
+      @interact-outside="keepOpenForAlert"
     >
       <slot />
 

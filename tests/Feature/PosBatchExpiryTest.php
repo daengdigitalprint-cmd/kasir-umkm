@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\POSController;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Store;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Pos\SaleStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -35,9 +35,7 @@ function makePosBatchStore(string $businessType): array
 
 function deductPosBatchStock(Store $store, User $user, Product $product): void
 {
-    $controller = app(POSController::class);
-    $method = new ReflectionMethod($controller, 'applySaleStockDeduction');
-    $method->invoke($controller, $store, $user, $product, null, '1.0000', Transaction::query()->create([
+    app(SaleStock::class)->applySaleStockDeduction($store, $user, $product, null, '1.0000', Transaction::query()->create([
         'store_id' => $store->id,
         'user_id' => $user->id,
         'status' => 'completed',

@@ -147,6 +147,7 @@ final class CourierCod
                 ->where('store_id', $store->id)
                 ->where('cod_status', DeliveryOrder::COD_CASH_HELD)
                 ->where('cod_collected_by', $courierId)
+                ->with('transaction')
                 ->lockForUpdate()
                 ->get();
 

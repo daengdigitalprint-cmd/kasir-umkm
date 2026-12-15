@@ -11,6 +11,7 @@ use App\Support\FnBFeatures;
 use App\Support\OptionalFeatures;
 use App\Support\PlanModules;
 use App\Support\ProductDiscountFeatures;
+use App\Support\ReceiptSettings;
 use App\Support\StockAdjustmentApproval;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -120,6 +121,8 @@ class ProfileController extends Controller
                 'receipt_show_address' => (bool) ($store->settings['receipt_show_address'] ?? true),
                 'receipt_show_phone' => (bool) ($store->settings['receipt_show_phone'] ?? true),
                 'receipt_show_logo' => (bool) ($store->settings['receipt_show_logo'] ?? true),
+                'receipt_show_branding' => ReceiptSettings::showsBranding($store),
+                'receipt_branding_locked' => ReceiptSettings::brandingLocked($store),
                 'receipt_paper_width' => $store->settings['receipt_paper_width'] ?? '80',
                 'batch_tracking_enabled' => (bool) ($store->settings['batch_tracking_enabled'] ?? false),
                 'batch_expiry_warn_days' => (int) ($store->settings['batch_expiry_warn_days'] ?? 30),

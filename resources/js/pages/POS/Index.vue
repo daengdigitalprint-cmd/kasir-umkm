@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { queueOfflineSale, setOfflineCashierId, useOfflineSync } from '@/composables/useOfflineSync';
+import { useCustomerDisplay } from '@/composables/useCustomerDisplay';
 import { useAllowsAdvancedRetail } from '@/composables/usePlanLimits';
 import { usePrinter, type PrinterRole } from '@/composables/usePrinter';
 import { useProductCache } from '@/composables/useProductCache';
@@ -25,6 +26,7 @@ import { printCupLabels } from '@/lib/cupLabelPrint';
 import { getCachedProducts } from '@/lib/offlineDb';
 import { resolveOnlinePrice } from '@/lib/onlinePrices';
 import { buildKotPlainLines, buildReceiptPlainLinesFromPosResponse } from '@/lib/receiptPlainText';
+import { scanFeedback } from '@/lib/scanFeedback';
 import { confirmDialog, modalError, popupSuccessCenter, promptApprovalPin, toastError, toastInfo, toastSuccess, toastWarning } from '@/lib/swal';
 import { mergeReceiptConfig, printThermalReceipt, type ReceiptConfig } from '@/lib/thermalReceipt';
 import { dashboard } from '@/routes';
@@ -70,6 +72,7 @@ import {
 } from 'lucide-vue-next';
 import { useBodyScrollLock } from 'reka-ui';
 import Swal from 'sweetalert2';
+import { ArrowUp } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface ProductModifierOption {
@@ -450,6 +453,12 @@ const receivablesEnabled = computed(() => Boolean((page.props as { receivables_e
 /** Modul Open Bill: aktif untuk F&B atau toko yang mengaktifkannya di pengaturan. */
 const openBillEnabled = computed(() => Boolean(props.store?.open_bill_enabled));
 const pendingTableOrderCount = computed(() => Number((page.props as { pending_table_order_count?: number }).pending_table_order_count ?? 0));
+/** Pesanan dari tautan pesan antar yang menunggu diterima (0 bila modulnya mati). */
+const pendingDeliveryOrderCount = computed(() => Number((page.props as { pending_delivery_order_count?: number }).pending_delivery_order_count ?? 0));
+/** Semua pesanan online yang menunggu ditanggapi kasir: scan meja + pesan antar. */
+const pendingIncomingCount = computed(() => (scanMejaEnabled.value ? pendingTableOrderCount.value : 0) + pendingDeliveryOrderCount.value);
+/** Lonceng membuka daftar yang punya pesanan menunggu; pesanan meja didahulukan. */
+const incomingOrdersHref = computed(() => (scanMejaEnabled.value && pendingTableOrderCount.value > 0 ? '/table-orders' : '/deliveries?status=pending'));
 /** Local reactive copy — diinisialisasi dari prop, bisa di-update via refreshCashShift(). */
 const cashShiftOpen = ref(props.cashShiftOpen ?? null);
 
@@ -684,10 +693,11 @@ function flushSearchDebounce() {
     searchQueryDebounced.value = searchQuery.value;
 }
 
-// ─── Fokus otomatis ────────────────────────────────────────────────────────
-// Kasir bekerja cepat dan sebagian besar tanpa mouse: kolom cari harus siap
-// diketik begitu halaman terbuka dan setiap kali satu transaksi selesai, dan
-// kolom nominal tunai harus siap diketik begitu langkah pembayaran terbuka.
+// ─── Fokus kolom isian ─────────────────────────────────────────────────────
+// Kolom cari TIDAK difokuskan otomatis (saat halaman terbuka maupun setelah
+// transaksi selesai); kasir memfokuskannya sendiri lewat klik atau F2. Scanner
+// barcode tetap jalan tanpa fokus karena ditangkap BarcodeScanner mode keyboard.
+// Kolom nominal tunai tetap siap diketik begitu langkah pembayaran terbuka.
 const searchInputRef = ref<unknown>(null);
 const cashInputRef = ref<unknown>(null);
 
@@ -701,14 +711,19 @@ function resolveInputEl(candidate: unknown): HTMLInputElement | null {
     return null;
 }
 
-/** Layar sentuh (tablet/HP): fokus ke kolom isian memunculkan keyboard layar. */
+/**
+ * Perangkat berlayar sentuh (tablet/HP, juga laptop/PC kasir layar sentuh): fokus ke kolom isian
+ * memunculkan keyboard layar. Sengaja tidak memakai `(pointer: coarse)` saja: tablet yang
+ * disambungkan mouse/keyboard melaporkan penunjuk utama "fine" padahal keyboard layarnya tetap muncul.
+ */
 function isTouchScreen(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+    if (typeof window === 'undefined') return false;
+    return (navigator.maxTouchPoints ?? 0) > 0 || window.matchMedia?.('(any-pointer: coarse)').matches === true;
 }
 
 /**
- * `force` dipakai pintasan keyboard fisik (F2/Esc). Tanpa itu, fokus otomatis dilewati di
- * layar sentuh supaya keyboard layar tidak muncul sendiri saat POS dibuka atau transaksi selesai.
+ * Hanya dipanggil dari pintasan keyboard fisik (F2/Esc) dengan `force`. Tanpa `force`,
+ * layar sentuh dilewati supaya keyboard layar tidak muncul sendiri.
  */
 function focusSearchInput(selectAll = false, force = false) {
     if (!force && isTouchScreen()) return;
@@ -721,8 +736,9 @@ function focusSearchInput(selectAll = false, force = false) {
 }
 
 /**
- * Di layar sentuh kolom nominal tidak difokuskan: nominal diisi lewat numpad di layar,
- * jadi keyboard tablet/HP tidak perlu muncul dan menutupi numpad.
+ * Di layar sentuh kolom nominal tidak difokuskan dan dibuat readonly: nominal diisi lewat numpad
+ * di layar, jadi keyboard tablet/HP tidak muncul dan menutupi numpad. Keyboard fisik tetap bisa
+ * dipakai lewat `handleCashKey`.
  */
 function focusCashInput() {
     if (isTouchScreen()) return;
@@ -788,6 +804,14 @@ function onPosKeydown(event: KeyboardEvent) {
             return;
     }
 
+    // Langkah tunai: angka & Backspace dari keyboard fisik mengisi nominal tanpa perlu fokus ke
+    // kolomnya (di layar sentuh kolom itu readonly supaya keyboard layar tidak muncul).
+    if (checkoutOpen.value && paymentStep.value === 'pay' && !anyOverlayOpen()) {
+        const cashEl = resolveInputEl(cashInputRef.value);
+        const onReadonlyCash = cashEl !== null && event.target === cashEl && cashEl.readOnly;
+        if ((onReadonlyCash || !isTypingTarget(event.target)) && handleCashKey(event)) return;
+    }
+
     // Sisanya hanya saat kasir tidak sedang mengetik di kolom isian.
     if (isTypingTarget(event.target) || anyOverlayOpen()) return;
 
@@ -817,7 +841,6 @@ function onPosKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
     window.addEventListener('keydown', onPosKeydown);
-    focusSearchInput();
 });
 
 onUnmounted(() => {
@@ -963,9 +986,75 @@ const productVisibleCount = ref(24);
 const productGridSentinel = ref<HTMLElement | null>(null);
 let productGridObserver: IntersectionObserver | null = null;
 
+/**
+ * IntersectionObserver hanya memberi kabar saat keadaan BERUBAH. Bila sentinel masih terlihat
+ * setelah satu potongan dimuat (layar besar, daftar pendek), tidak ada kabar lagi dan daftar
+ * berhenti di tengah. Mengamati ulang memaksa pengecekan baru, sampai layar penuh atau produk habis.
+ */
+function recheckProductGridSentinel() {
+    void nextTick(() => {
+        const el = productGridSentinel.value;
+        if (!el || !productGridObserver) return;
+        productGridObserver.unobserve(el);
+        productGridObserver.observe(el);
+    });
+}
+
 function resetProductGridScroll() {
     productVisibleCount.value = productChunkSize.value;
+    // Kategori/pencarian berganti saat daftar sudah digulir jauh: mulai lagi dari atas.
+    const box = posProductScroller();
+    if (box && box.scrollTop > 0) box.scrollTop = 0;
+    recheckProductGridSentinel();
+    // Posisi gulir diubah dari kode: perbarui tombol "ke atas" tanpa menunggu kejadian gulir.
+    void nextTick(updateProductsBackToTop);
 }
+
+// ── Area gulir produk + tombol "ke atas" ──
+/** Tablet/desktop: kartu produk bergulir sendiri. Ponsel: halamannya yang bergulir (null). */
+function posProductScroller(): HTMLElement | null {
+    const el = document.querySelector<HTMLElement>('[data-pos-product-scroll]');
+    if (!el) return null;
+    const overflow = getComputedStyle(el).overflowY;
+    return overflow === 'auto' || overflow === 'scroll' ? el : null;
+}
+const showProductsBackToTop = ref(false);
+const productsBackToTopStyle = ref<Record<string, string>>({});
+let productScrollFrame = 0;
+function updateProductsBackToTop() {
+    productScrollFrame = 0;
+    const box = posProductScroller();
+    showProductsBackToTop.value = (box ? box.scrollTop : window.scrollY) > 500;
+    posBarsStuck.value = !!box && box.scrollTop > 0;
+    if (box) {
+        // Di kiri bawah kartu produk: tombol "+" selalu ada di sisi kanan tiap kartu, jadi sisi kiri tidak
+        // menghalangi apa pun. Tetap di dalam layar walau kartunya sedikit lebih tinggi daripada layar.
+        const rect = box.getBoundingClientRect();
+        const bottom = Math.min(rect.bottom, window.innerHeight);
+        productsBackToTopStyle.value = { left: `${rect.left + 12}px`, top: `${bottom - 60}px` };
+    } else {
+        // Ponsel: kiri bawah, di atas bilah keranjang yang melayang.
+        productsBackToTopStyle.value = { left: '12px', bottom: '168px' };
+    }
+}
+function onAnyScrollForProducts() {
+    if (!productScrollFrame) productScrollFrame = requestAnimationFrame(updateProductsBackToTop);
+}
+function scrollProductsToTop() {
+    const box = posProductScroller();
+    if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+onMounted(() => {
+    // capture: menangkap gulir dari kartu produk maupun halaman tanpa perlu ref ke komponennya.
+    document.addEventListener('scroll', onAnyScrollForProducts, { capture: true, passive: true });
+    window.addEventListener('resize', onAnyScrollForProducts, { passive: true });
+});
+onUnmounted(() => {
+    document.removeEventListener('scroll', onAnyScrollForProducts, { capture: true });
+    window.removeEventListener('resize', onAnyScrollForProducts);
+    if (productScrollFrame) cancelAnimationFrame(productScrollFrame);
+});
 const paymentMethod = ref<string | null>(null);
 const amountPaid = ref(0);
 const customerName = ref('');
@@ -1123,6 +1212,7 @@ function confirmPaymentMethod() {
         if (!amountPaid.value || amountPaid.value <= 0) {
             amountPaid.value = cashDue.value;
         }
+        cashKeyReplaces.value = true;
         focusCashInput();
         return;
     }
@@ -1592,6 +1682,8 @@ const hasMoreProducts = computed(() => productVisibleCount.value < filteredProdu
 function loadMoreProducts() {
     if (!hasMoreProducts.value) return;
     productVisibleCount.value = Math.min(productVisibleCount.value + productChunkSize.value, filteredProducts.value.length);
+    // Masih ada sisa dan sentinel mungkin masih terlihat: cek lagi sampai layar terisi.
+    if (hasMoreProducts.value) recheckProductGridSentinel();
 }
 
 // Filter berubah (kategori/pencarian) → kembali ke awal daftar.
@@ -1599,13 +1691,20 @@ watch([searchQueryDebounced, activeCategoryId], () => resetProductGridScroll());
 
 onMounted(() => {
     productVisibleCount.value = productChunkSize.value;
+    if (!('IntersectionObserver' in window)) {
+        // Browser sangat lama: tampilkan semuanya sekaligus daripada berhenti di potongan pertama.
+        productVisibleCount.value = Number.MAX_SAFE_INTEGER;
+        return;
+    }
     productGridObserver = new IntersectionObserver(
         (entries) => {
             if (entries.some((entry) => entry.isIntersecting)) {
                 loadMoreProducts();
             }
         },
-        { rootMargin: '200px' },
+        // Muat sebelum kasir sampai ke dasar. rootMargin berlaku saat halaman yang bergulir (ponsel),
+        // scrollMargin saat kartu produk yang bergulir (tablet/desktop; diabaikan browser yang belum mendukung).
+        { rootMargin: '600px', scrollMargin: '600px' } as IntersectionObserverInit,
     );
     watch(
         productGridSentinel,
@@ -1648,6 +1747,65 @@ function stockInfo(product: Product): { text: string; colorClass: string; disabl
 const posBarcodeScanError = ref<string | null>(null);
 const posBarcodeLookupLoading = ref(false);
 const showBarcodeScannerPosCamera = ref(false);
+const posCameraScannerRef = ref<InstanceType<typeof BarcodeScanner> | null>(null);
+/** Jumlah produk yang masuk keranjang sejak kamera dibuka (pindai beruntun). */
+const posCameraScanCount = ref(0);
+type PosScanSource = 'camera' | 'keyboard';
+// ─── Kamera tetap terlihat saat daftar produk digulir ────────────────────────
+// Di tablet/desktop kolom produk punya gulirannya sendiri, jadi `sticky` CSS cukup.
+// Di ponsel yang bergulir adalah halaman, dan wadah konten AdminLayout memakai
+// `overflow-x-hidden` yang membuat `sticky` tidak pernah menempel. Maka di ponsel
+// kamera dipindah ke posisi `fixed` begitu tempat asalnya tergulir keluar layar;
+// tempat asalnya dipertahankan tingginya supaya daftar produk tidak melompat.
+const posCameraSlotRef = ref<HTMLElement | null>(null);
+/**
+ * Kolom cari dan baris kategori menempel di atas saat daftar produk digulir (tablet/desktop),
+ * sebagai SATU bilah utuh: dua bilah yang menempel sendiri-sendiri bisa menyisakan celah tipis
+ * di antaranya sehingga kartu produk terlihat lewat di belakangnya.
+ * Saat kamera pemindai terbuka, kameralah yang menempel, jadi bilah ini dilepas (`contents`).
+ */
+const posBarsSticky = computed(() => !showBarcodeScannerPosCamera.value);
+/** Daftar sudah digulir: bilah diberi garis + bayangan supaya batasnya dengan produk jelas. */
+const posBarsStuck = ref(false);
+const posCameraPinned = ref<{ left: number; width: number; height: number } | null>(null);
+let posCameraSlotHeight = 0;
+
+function updatePosCameraPin() {
+    const slot = posCameraSlotRef.value;
+    if (!slot || !showBarcodeScannerPosCamera.value) {
+        posCameraPinned.value = null;
+        return;
+    }
+    if (!posCameraPinned.value) posCameraSlotHeight = slot.offsetHeight;
+    const rect = slot.getBoundingClientRect();
+    // window.scrollY > 0 hanya terjadi bila halamannya sendiri yang bergulir (ponsel).
+    posCameraPinned.value =
+        window.scrollY > 0 && rect.top < 0 ? { left: rect.left, width: rect.width, height: posCameraSlotHeight } : null;
+}
+
+function stopPosCameraPinTracking() {
+    window.removeEventListener('scroll', updatePosCameraPin);
+    window.removeEventListener('resize', updatePosCameraPin);
+    posCameraPinned.value = null;
+}
+
+watch(showBarcodeScannerPosCamera, async (open) => {
+    stopPosCameraPinTracking();
+    if (!open) return;
+    await nextTick();
+    window.addEventListener('scroll', updatePosCameraPin, { passive: true });
+    window.addEventListener('resize', updatePosCameraPin, { passive: true });
+    updatePosCameraPin();
+});
+
+onUnmounted(stopPosCameraPinTracking);
+
+/** Teks di bilah bawah tampilan kamera saat tidak ada hasil pindai yang sedang ditampilkan. */
+const posCameraHint = computed(() => {
+    if (posBarcodeLookupLoading.value) return 'Mencari…';
+    if (posCameraScanCount.value > 0) return `${posCameraScanCount.value} produk masuk keranjang · arahkan ke barang berikutnya`;
+    return '';
+});
 
 /** Baca XSRF-TOKEN dari cookie, fallback ke meta tag CSRF. */
 function csrfTokenPos(): string {
@@ -1665,7 +1823,25 @@ function reportPosScanFailure(msg: string) {
 /** Buka/tutup kamera POS, sekaligus bersihkan pesan scan sebelumnya. */
 function togglePosBarcodeCamera() {
     posBarcodeScanError.value = null;
+    posCameraScanCount.value = 0;
     showBarcodeScannerPosCamera.value = !showBarcodeScannerPosCamera.value;
+}
+
+/**
+ * Umpan balik kegagalan pindai kamera: bunyi/getar + tanda merah di tampilan kamera.
+ * Bila kamera sudah/akan ditutup, bunyi tetap keluar lewat scanFeedback.
+ */
+function signalPosCameraFailure(text: string) {
+    if (posCameraScannerRef.value && showBarcodeScannerPosCamera.value) {
+        posCameraScannerRef.value.notify('error', text);
+    } else {
+        scanFeedback('error');
+    }
+}
+
+/** Ada dialog pilihan (varian, tambahan, timbang) yang menunggu jawaban kasir. */
+function posPickerOpen(): boolean {
+    return variantPickerOpen.value || modifierPickerOpen.value || weighSheetProduct.value !== null;
 }
 
 /**
@@ -1700,8 +1876,9 @@ function addScannedToCart(product: Product, variant: ProductVariant | null): boo
  * Didahulukan cari di props.products lokal (latensi nol),
  * fallback ke API jika tidak ketemu (mis. produk ditambah setelah halaman dibuka).
  */
-async function handlePosBarcodeScan(code: string) {
+async function handlePosBarcodeScan(code: string, source: PosScanSource = 'keyboard') {
     if (posBarcodeLookupLoading.value) return;
+    const fromCamera = source === 'camera';
     posBarcodeScanError.value = null;
 
     // --- Cari di data lokal terlebih dahulu ---
@@ -1719,16 +1896,37 @@ async function handlePosBarcodeScan(code: string) {
 
     if (exactMatches.length === 1) {
         const { product, variant } = exactMatches[0];
-        if (addScannedToCart(product, variant)) {
-            popupSuccessCenter(`${product.name}${variant ? ' - ' + variant.name : ''} masuk keranjang.`, 1000);
+        const label = `${product.name}${variant ? ' - ' + variant.name : ''}`;
+
+        if (!addScannedToCart(product, variant)) {
+            // Alasan penolakan (stok habis, harga kosong, dst.) sudah tampil di banner + toast.
+            // Kamera dibiarkan menyala supaya kasir bisa langsung memindai barang berikutnya.
+            if (fromCamera) signalPosCameraFailure(posBarcodeScanError.value ?? `${label} tidak bisa ditambahkan.`);
+            return;
         }
-        showBarcodeScannerPosCamera.value = false;
+
+        if (!fromCamera) {
+            popupSuccessCenter(`${label} masuk keranjang.`, 1000);
+            return;
+        }
+
+        if (posPickerOpen()) {
+            // Produk butuh pilihan (varian/tambahan/timbang): tutup kamera supaya dialognya terlihat.
+            scanFeedback('success');
+            showBarcodeScannerPosCamera.value = false;
+            return;
+        }
+
+        // Pindai beruntun: kamera tetap menyala, cukup arahkan ke barang berikutnya.
+        posCameraScanCount.value += 1;
+        posCameraScannerRef.value?.notify('success', `${label} masuk keranjang`);
         return;
     }
 
     if (exactMatches.length > 1) {
         // Barcode ambigu — tampilkan di search agar kasir pilih manual
         searchQuery.value = code;
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
         reportPosScanFailure(`Barcode "${code}" cocok dengan ${exactMatches.length} produk. Pilih manual dari daftar di bawah.`);
         return;
@@ -1749,8 +1947,14 @@ async function handlePosBarcodeScan(code: string) {
         };
 
         if (!data.found) {
-            showBarcodeScannerPosCamera.value = false;
             posBarcodeScanError.value = `Barcode "${code}" tidak ditemukan di katalog produk.`;
+            if (fromCamera) {
+                // Kamera tetap menyala dan tidak ada dialog yang harus ditutup:
+                // tanda merah + dengung sudah cukup, kasir langsung lanjut ke barang berikutnya.
+                signalPosCameraFailure(`Kode "${code}" belum terdaftar`);
+                return;
+            }
+            showBarcodeScannerPosCamera.value = false;
             await modalError('Produk tidak ditemukan', `Barcode "${code}" tidak ditemukan di katalog produk.`);
             return;
         }
@@ -1760,6 +1964,7 @@ async function handlePosBarcodeScan(code: string) {
         const variant = variantId ? ((product.variants ?? []).find((v) => v.id === variantId) ?? null) : null;
         const stock = variant ? Number(variant.stock_quantity) : Number(product.stock_quantity);
 
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
 
         if (product.track_stock && !product.unlimited_stock && stock <= 0) {
@@ -1771,6 +1976,7 @@ async function handlePosBarcodeScan(code: string) {
         searchQuery.value = code;
         reportPosScanFailure(`Produk ditemukan: "${product.name}". Muat ulang halaman untuk memperbaruinya atau ketuk produk di grid.`);
     } catch {
+        if (fromCamera) scanFeedback('error');
         showBarcodeScannerPosCamera.value = false;
         reportPosScanFailure('Gagal menghubungi server. Periksa koneksi.');
     } finally {
@@ -2842,6 +3048,71 @@ watch(
 const changeAmount = computed(() => {
     return Math.max(0, amountPaid.value - cashDue.value);
 });
+
+// ─── Layar Pelanggan (layar kedua): kirim belanjaan, total, dan pembayaran ke layar depan
+const CUSTOMER_DISPLAY_PAY_LABELS: Record<string, string> = {
+    cash: 'Tunai',
+    ewallet: 'E-Wallet / QRIS',
+    qris: 'QRIS',
+    card: 'Kartu',
+    transfer: 'Transfer bank',
+    bank_transfer: 'Transfer bank',
+    split: 'Bagi pembayaran',
+    credit: 'Bayar nanti',
+    other: 'Non-tunai',
+};
+// Layar dibuka dari menu Layar Pelanggan; POS hanya mengirim keadaannya.
+useCustomerDisplay(
+    () => (props.store as { customer_display?: { url: string; channel: string } | null } | undefined)?.customer_display ?? null,
+    () => {
+        const method = isCredit.value ? 'credit' : (paymentMethod.value ?? '');
+        const done = showInvoicePopup.value && transactionData.value ? transactionData.value : null;
+        const doneMethod = String(done?.payment_method ?? '');
+        return {
+            lines: cart.value.map((item) => {
+                const discount = effectiveLineDiscount(item);
+                return {
+                    name: item.product.name,
+                    detail: [item.variant?.name, ...item.selectedModifiers.map((m) => m.label)].filter(Boolean).join(' · '),
+                    qty: Number(item.quantity) || 0,
+                    unit: Number.isInteger(Number(item.quantity)) ? '' : (item.product.unit ?? ''),
+                    total: Math.max(0, Number(item.subtotal) - discount),
+                    discount,
+                };
+            }),
+            totals: {
+                subtotal: subtotal.value,
+                discount: lineDiscountTotal.value + discountAmount.value + appliedVoucherAmount.value,
+                service: serviceChargeAmount.value,
+                tax: taxAmount.value,
+                tip: props.store?.fnb_enabled ? Math.max(0, Number(tipAmount.value) || 0) : 0,
+                delivery: deliveryFee.value,
+                deposit: preOrderDepositApplied.value,
+                total: totalAmount.value,
+                due: balanceDue.value,
+            },
+            taxName: props.store?.tax_name ?? '',
+            paying: checkoutOpen.value,
+            payment: {
+                method,
+                label: CUSTOMER_DISPLAY_PAY_LABELS[method] ?? '',
+                paid: method === 'cash' ? Number(amountPaid.value) || 0 : 0,
+                change: method === 'cash' ? changeAmount.value : 0,
+            },
+            paid: done
+                ? {
+                      total: Number(done.total_amount) || 0,
+                      paid: Number(done.amount_paid) || 0,
+                      change: Number(done.change_amount) || 0,
+                      method: doneMethod,
+                      label: CUSTOMER_DISPLAY_PAY_LABELS[doneMethod] ?? '',
+                  }
+                : null,
+            customer: customerName.value.trim(),
+            cashier: activeCashier.value?.employee_name ?? '',
+        };
+    },
+);
 /** Kekurangan uang tunai; kredit boleh bayar sebagian, jadi tidak dianggap kurang. */
 const cashShortfall = computed(() => (isCredit.value ? 0 : Math.max(0, cashDue.value - amountPaid.value)));
 /** Keterangan satu baris di bawah total pada layar input uang versi HP. */
@@ -2901,11 +3172,37 @@ const applyCashSuggestion = (nominal: number) => {
 const MAX_CASH_DIGITS = 12;
 
 const numpadInput = (digit: string): void => {
+    cashKeyReplaces.value = false;
     const current = String(Math.round(amountPaid.value || 0));
     const next = current === '0' ? digit : current + digit;
     if (next.length > MAX_CASH_DIGITS) return;
     amountPaid.value = Number(next);
 };
+
+/**
+ * Ketikan keyboard fisik di langkah tunai saat kolom nominal tidak bisa diketik langsung.
+ * Angka pertama mengganti nominal pas yang terisi otomatis (setara "pilih semua" di kolom
+ * yang terfokus); angka berikutnya menambah di belakang. Mengembalikan true bila tombol ditangani.
+ */
+const cashKeyReplaces = ref(false);
+function handleCashKey(event: KeyboardEvent): boolean {
+    if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        if (cashKeyReplaces.value) {
+            cashKeyReplaces.value = false;
+            amountPaid.value = Number(event.key);
+        } else {
+            numpadInput(event.key);
+        }
+        return true;
+    }
+    if (event.key === 'Backspace') {
+        event.preventDefault();
+        numpadBackspace();
+        return true;
+    }
+    return false;
+}
 
 /** Tampilan kolom tunai: diformat saat tidak diketik, angka mentah saat diketik. */
 const cashInputTyping = ref(false);
@@ -2937,6 +3234,7 @@ function submitFromCashInput() {
 }
 
 const numpadBackspace = (): void => {
+    cashKeyReplaces.value = false;
     const current = String(Math.round(amountPaid.value || 0));
     const next = current.length > 1 ? current.slice(0, -1) : '0';
     amountPaid.value = Number(next);
@@ -2979,7 +3277,6 @@ function resetCartState() {
     // Transaksi berikutnya memakai kunci idempotensi baru.
     posIdempotencyKey.value = null;
     resetCreditMode();
-    focusSearchInput();
 }
 
 /** Update saldo shift secara lokal (optimistic) agar UI langsung terasa. */
@@ -4388,16 +4685,16 @@ const sendWhatsAppInvoice = () => {
                             {{ openBills.length + unpaidTableOrderCount > 99 ? '99+' : openBills.length + unpaidTableOrderCount }}
                         </span>
                     </button>
-                    <!-- Scan Meja: notif badge + banner notifikasi (potret/mobile) -->
+                    <!-- Pesanan online (scan meja + pesan antar): notif badge + banner notifikasi (potret/mobile) -->
                     <Link
-                        v-if="scanMejaEnabled && pendingTableOrderCount > 0"
-                        href="/table-orders"
+                        v-if="pendingIncomingCount > 0"
+                        :href="incomingOrdersHref"
                         class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-orange-200 bg-orange-50 text-orange-600 transition-colors hover:bg-orange-100"
                         title="Pesanan masuk"
                     >
                         <Bell class="h-5 w-5" />
                         <span class="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-600 px-1 text-[10px] leading-5 font-bold text-white">{{
-                            pendingTableOrderCount > 99 ? '99+' : pendingTableOrderCount
+                            pendingIncomingCount > 99 ? '99+' : pendingIncomingCount
                         }}</span>
                     </Link>
                     <Link
@@ -4417,8 +4714,8 @@ const sendWhatsAppInvoice = () => {
             </div>
 
             <Link
-                v-if="scanMejaEnabled && pendingTableOrderCount > 0"
-                href="/table-orders"
+                v-if="pendingIncomingCount > 0"
+                :href="incomingOrdersHref"
                 class="-mx-4 flex items-center justify-between gap-2 border-t border-violet-100 bg-violet-50 px-4 py-2 transition-colors hover:bg-violet-100 sm:-mx-6 sm:px-6 tab:hidden"
             >
                 <div class="flex min-w-0 items-center gap-2">
@@ -4426,7 +4723,7 @@ const sendWhatsAppInvoice = () => {
                         <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" />
                         <span class="relative inline-flex h-2 w-2 rounded-full bg-violet-600" />
                     </span>
-                    <p class="truncate text-xs font-bold text-violet-900">{{ pendingTableOrderCount }} pesanan masuk menunggu konfirmasi</p>
+                    <p class="truncate text-xs font-bold text-violet-900">{{ pendingIncomingCount }} pesanan masuk menunggu konfirmasi</p>
                 </div>
                 <span class="shrink-0 text-[11px] font-bold text-violet-700">Lihat →</span>
             </Link>
@@ -4566,70 +4863,122 @@ const sendWhatsAppInvoice = () => {
                 <!-- Product Grid -->
                 <div class="tab:h-full tab:min-h-0 tab:max-lg:col-span-6 lg:col-span-7">
                     <Card class="mb-4 border-0 shadow-lg tab:mb-0 tab:flex tab:h-full tab:flex-col">
-                        <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto">
-                            <!-- Barcode Scanner POS -->
-                            <div v-if="store.pos_show_barcode === true" class="mb-4 space-y-2 rounded-xl border border-teal-100 bg-teal-50/30 p-3">
-                                <div class="flex items-center gap-2">
-                                    <ScanLine class="h-4 w-4 shrink-0 text-teal-700" />
-                                    <span class="text-sm font-semibold text-teal-800">Scan barcode produk</span>
-                                    <span v-if="posBarcodeLookupLoading" class="ml-1 animate-pulse text-xs text-slate-400">Mencari…</span>
+                        <CardContent class="pt-4 tab:min-h-0 tab:flex-1 tab:overflow-y-auto" data-pos-product-scroll>
+                            <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
+                                         berfungsi meski tombol Scan kamera disembunyikan
+                                         (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
+                            <BarcodeScanner mode="keyboard" :active="true" @scanned="(code) => handlePosBarcodeScan(code, 'keyboard')" @error="handlePosBarcodeError" />
+
+                            <!-- Cari + Scan: satu baris untuk "mencari barang", diketik atau dipindai -->
+                            <!-- Bilah cari + kategori: satu wadah yang menempel, latarnya penuh sampai tepi kartu
+                                         (-mx-6/px-6 mengimbangi padding CardContent) supaya tidak ada celah di sisi mana pun. -->
+                            <div
+                                :class="
+                                    posBarsSticky
+                                        ? [
+                                              'tab:sticky tab:-top-4 tab:z-20 tab:-mx-6 tab:-mt-4 tab:mb-3 tab:border-b tab:bg-card tab:px-6 tab:pt-4 tab:pb-2 tab:transition-shadow',
+                                              posBarsStuck ? 'tab:border-slate-200 tab:shadow-[0_8px_12px_-10px_rgb(15_23_42/0.35)]' : 'tab:border-transparent',
+                                          ]
+                                        : 'contents'
+                                "
+                                data-testid="pos-sticky-bars"
+                            >
+                            <div
+                                :class="[
+                                    showBarcodeScannerPosCamera || posBarcodeScanError ? 'mb-3' : 'mb-6',
+                                    posBarsSticky && !posBarcodeScanError ? 'tab:mb-3' : '',
+                                ]"
+                            >
+                                <div class="flex gap-2">
+                                    <div class="relative min-w-0 flex-1">
+                                        <Search class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
+                                        <Input
+                                            ref="searchInputRef"
+                                            v-model="searchQuery"
+                                            placeholder="Cari produk, SKU, atau barcode…  (F2)"
+                                            :class="[
+                                                'border-gray-300 pl-9 text-sm focus:border-primary/70 focus:ring-primary/70',
+                                                store.pos_show_barcode === true ? 'h-11' : 'h-9',
+                                            ]"
+                                            @keyup.enter="handleSearchEnter"
+                                        />
+                                    </div>
+
+                                    <!-- Satu ketukan: kamera langsung menyala dan tetap menyala antar-produk -->
+                                    <button
+                                        v-if="store.pos_show_barcode === true"
+                                        type="button"
+                                        :class="[
+                                            'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3.5 text-sm font-semibold transition-colors',
+                                            showBarcodeScannerPosCamera
+                                                ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                                                : 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700',
+                                        ]"
+                                        :aria-label="showBarcodeScannerPosCamera ? 'Tutup kamera pemindai' : 'Scan barcode produk dengan kamera'"
+                                        :aria-pressed="showBarcodeScannerPosCamera"
+                                        @click="togglePosBarcodeCamera"
+                                    >
+                                        <X v-if="showBarcodeScannerPosCamera" class="h-5 w-5" />
+                                        <ScanLine v-else class="h-5 w-5" />
+                                        <span>{{ showBarcodeScannerPosCamera ? 'Tutup' : 'Scan' }}</span>
+                                    </button>
                                 </div>
-
-                                <div
-                                    v-if="posBarcodeScanError"
-                                    class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-                                    role="alert"
+                                <p
+                                    v-if="posBarcodeLookupLoading && !showBarcodeScannerPosCamera"
+                                    class="mt-1 animate-pulse text-xs text-slate-400"
                                 >
-                                    <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
-                                    <span>{{ posBarcodeScanError }}</span>
-                                </div>
-
-                                <!-- Tombol aktifkan kamera (mobile) -->
-                                <button
-                                    type="button"
-                                    :class="[
-                                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
-                                        showBarcodeScannerPosCamera
-                                            ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                                            : 'border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100',
-                                    ]"
-                                    @click="togglePosBarcodeCamera"
-                                >
-                                    <ScanLine class="h-4 w-4" />
-                                    <span>{{ showBarcodeScannerPosCamera ? 'Tutup kamera' : 'Scan via kamera' }}</span>
-                                </button>
-
-                                <!-- Scanner kamera: hanya tampil saat tombol diklik -->
-                                <BarcodeScanner
-                                    v-if="showBarcodeScannerPosCamera"
-                                    mode="camera"
-                                    :active="showBarcodeScannerPosCamera"
-                                    @scanned="handlePosBarcodeScan"
-                                    @error="handlePosBarcodeError"
-                                />
+                                    Mencari produk…
+                                </p>
                             </div>
 
-                            <!-- Scanner USB/keyboard wedge: SELALU dipasang agar alat scan fisik tetap
-                                         berfungsi meski tampilan "Scan barcode produk" disembunyikan
-                                         (store.pos_show_barcode = false). Mode keyboard tidak menampilkan UI. -->
-                            <BarcodeScanner mode="keyboard" :active="true" @scanned="handlePosBarcodeScan" @error="handlePosBarcodeError" />
-
-                            <!-- Search -->
-                            <div class="mb-6">
-                                <div class="relative">
-                                    <Search class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
-                                    <Input
-                                        ref="searchInputRef"
-                                        v-model="searchQuery"
-                                        placeholder="Cari produk, SKU, atau barcode…  (F2)"
-                                        class="h-9 border-gray-300 pl-9 text-sm focus:border-primary/70 focus:ring-primary/70"
-                                        @keyup.enter="handleSearchEnter"
-                                    />
+                            <!-- Kamera tetap terlihat saat daftar produk digulir: `sticky` di tablet/desktop,
+                                         `fixed` di ponsel (lihat updatePosCameraPin). -top-4 mengimbangi pt-4
+                                         CardContent supaya tidak ada celah di atas kamera yang menempel. -->
+                            <div
+                                v-if="store.pos_show_barcode === true && showBarcodeScannerPosCamera"
+                                ref="posCameraSlotRef"
+                                class="mb-3 tab:sticky tab:-top-4 tab:z-20"
+                                :style="posCameraPinned ? { height: `${posCameraPinned.height}px` } : undefined"
+                            >
+                                <div
+                                    :class="[
+                                        'bg-card py-2',
+                                        posCameraPinned ? 'fixed top-0 z-40 pt-[calc(0.5rem+env(safe-area-inset-top))] shadow-md' : '',
+                                    ]"
+                                    :style="posCameraPinned ? { left: `${posCameraPinned.left}px`, width: `${posCameraPinned.width}px` } : undefined"
+                                >
+                                    <div class="mx-auto max-w-md">
+                                        <BarcodeScanner
+                                            ref="posCameraScannerRef"
+                                            mode="camera"
+                                            auto-start
+                                            feedback="manual"
+                                            :hint="posCameraHint"
+                                            :active="showBarcodeScannerPosCamera"
+                                            @scanned="(code) => handlePosBarcodeScan(code, 'camera')"
+                                            @error="handlePosBarcodeError"
+                                            @close="showBarcodeScannerPosCamera = false"
+                                        />
+                                    </div>
                                 </div>
+                            </div>
+
+                            <!-- Di bawah kamera supaya bidikan tidak tergeser saat pesan muncul -->
+                            <div
+                                v-if="posBarcodeScanError"
+                                class="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                                role="alert"
+                            >
+                                <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
+                                <span>{{ posBarcodeScanError }}</span>
                             </div>
 
                             <!-- Category Slider -->
-                            <div v-if="props.categories.length > 0" class="relative mb-4">
+                            <div
+                                v-if="props.categories.length > 0"
+                                :class="['relative mb-4', posBarsSticky ? 'tab:mb-0' : '']"
+                                data-testid="pos-category-bar"
+                            >
                                 <!-- Left arrow -->
                                 <button
                                     v-if="categoryCanScrollLeft"
@@ -4699,8 +5048,9 @@ const sendWhatsAppInvoice = () => {
                                     <ChevronRight class="h-4 w-4" />
                                 </button>
                             </div>
+                            </div>
 
-                            <!-- Product Grid/List (6 per halaman) -->
+                            <!-- Product Grid/List: digulir ke bawah, potongan berikutnya dimuat otomatis -->
                             <div v-if="filteredProducts.length > 0" class="space-y-4">
                                 <div class="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3 tab:max-lg:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]! lg:grid-cols-4 2xl:grid-cols-5">
                                     <Card
@@ -4871,15 +5221,21 @@ const sendWhatsAppInvoice = () => {
                                 <!-- Sentinel: begitu terlihat, potongan produk berikutnya dirender. -->
                                 <div ref="productGridSentinel" class="h-1 w-full"></div>
 
-                                <div v-if="hasMoreProducts" class="flex justify-center pt-1">
-                                    <Button type="button" variant="outline" size="sm" class="h-9 gap-1" @click="loadMoreProducts">
-                                        <ChevronDown class="h-4 w-4" />
-                                        Tampilkan lebih banyak
-                                    </Button>
-                                </div>
-
-                                <p v-if="filteredProducts.length > visibleProducts.length" class="pt-1 text-center text-xs text-gray-500 tabular-nums">
-                                    {{ visibleProducts.length }} dari {{ filteredProducts.length }} produk
+                                <!-- Sisa produk menyusul sendiri saat digulir; tidak ada tombol yang perlu ditekan. -->
+                                <p
+                                    v-if="hasMoreProducts"
+                                    class="flex items-center justify-center gap-2 py-2 text-xs text-gray-500 tabular-nums"
+                                    data-testid="pos-products-loading"
+                                >
+                                    <span class="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-primary" />
+                                    Memuat produk lainnya… ({{ visibleProducts.length }} dari {{ filteredProducts.length }})
+                                </p>
+                                <p
+                                    v-else-if="filteredProducts.length > productChunkSize"
+                                    class="py-2 text-center text-xs text-gray-400 tabular-nums"
+                                    data-testid="pos-products-end"
+                                >
+                                    Semua {{ filteredProducts.length }} produk sudah tampil
                                 </p>
                             </div>
 
@@ -5982,6 +6338,7 @@ const sendWhatsAppInvoice = () => {
                                                         ref="cashInputRef"
                                                         type="text"
                                                         :inputmode="isTouchScreen() ? 'none' : 'numeric'"
+                                                        :readonly="isTouchScreen()"
                                                         autocomplete="off"
                                                         :value="cashInputDisplay"
                                                         @input="onCashInput($event.target as HTMLInputElement)"
@@ -6157,6 +6514,27 @@ const sendWhatsAppInvoice = () => {
                     </Card>
                 </div>
             </div>
+
+            <!-- Kembali ke awal daftar produk: muncul setelah menggulir jauh -->
+            <Transition
+                enter-active-class="transition duration-200 ease-out"
+                enter-from-class="translate-y-2 opacity-0"
+                leave-active-class="transition duration-150 ease-in"
+                leave-to-class="translate-y-2 opacity-0"
+            >
+                <button
+                    v-if="showProductsBackToTop"
+                    type="button"
+                    class="fixed z-30 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition-colors hover:bg-slate-50 hover:text-primary"
+                    :style="productsBackToTopStyle"
+                    title="Kembali ke awal daftar produk"
+                    aria-label="Kembali ke awal daftar produk"
+                    data-testid="pos-products-top"
+                    @click="scrollProductsToTop"
+                >
+                    <ArrowUp class="h-5 w-5" />
+                </button>
+            </Transition>
 
             <!-- ═══ Mobile: Floating Cart Popup ═══ -->
             <div

@@ -2,7 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import BannerSlider from '@/components/BannerSlider.vue';
 import { accentStyle } from '@/lib/accentPalette';
-import { ref, computed, onBeforeUnmount, onMounted } from 'vue';
+import { ref, computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue';
 import { ShoppingCart, Plus, Minus, X, Check, Utensils, MapPin, Clock, Banknote, QrCode, Building, Flame, ExternalLink, Search, Phone, MessageCircle, Bike, Home } from 'lucide-vue-next';
 
 interface Product {
@@ -90,6 +90,67 @@ const recipientPhone = ref('');
 const deliveryAddress = ref('');
 const deliveryNotes = ref('');
 const formError = ref('');
+
+// Titik peta alamat (opsional). Pustaka peta baru diunduh saat pembeli membukanya.
+const AddressMapPicker = defineAsyncComponent(() => import('@/components/AddressMapPicker.vue'));
+const mapOpen = ref(false);
+const deliveryPoint = ref<{ lat: number; lng: number } | null>(null);
+const addressLookup = ref<'idle' | 'loading' | 'not_found'>('idle');
+/** Alamat dari peta yang belum dipakai karena pembeli sudah mengetik alamatnya sendiri. */
+const suggestedAddress = ref('');
+/** Alamat terakhir yang diisi otomatis; hanya teks ini yang boleh ditimpa pilihan titik berikutnya. */
+let autoFilledAddress = '';
+/** Nomor urut pencarian alamat: jawaban untuk titik yang sudah diganti/dihapus diabaikan. */
+let addressLookupSeq = 0;
+
+const csrfToken = () => (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '';
+
+const applySuggestedAddress = () => {
+    deliveryAddress.value = suggestedAddress.value;
+    autoFilledAddress = suggestedAddress.value;
+    suggestedAddress.value = '';
+};
+
+const clearDeliveryPoint = () => {
+    addressLookupSeq++;
+    deliveryPoint.value = null;
+    suggestedAddress.value = '';
+    addressLookup.value = 'idle';
+};
+
+/** Titik dipilih: simpan koordinatnya, lalu minta teks alamatnya ke server. Gagal = pembeli mengetik sendiri. */
+const onPointConfirmed = async (point: { lat: number; lng: number }) => {
+    const seq = ++addressLookupSeq;
+    deliveryPoint.value = point;
+    mapOpen.value = false;
+    suggestedAddress.value = '';
+    addressLookup.value = 'loading';
+    try {
+        const response = await fetch('/api/guest/geocode/reverse', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            body: JSON.stringify({ store_slug: props.delivery!.slug, lat: point.lat, lng: point.lng }),
+        });
+        const data = response.ok ? await response.json() : null;
+        const address = typeof data?.address === 'string' ? data.address.trim() : '';
+        // Titik sudah berganti selagi menunggu: abaikan jawaban yang lama.
+        if (seq !== addressLookupSeq) return;
+        if (!address) {
+            addressLookup.value = 'not_found';
+            return;
+        }
+        addressLookup.value = 'idle';
+        const typed = deliveryAddress.value.trim();
+        if (typed === '' || typed === autoFilledAddress) {
+            deliveryAddress.value = address;
+            autoFilledAddress = address;
+        } else if (typed !== address) {
+            suggestedAddress.value = address;
+        }
+    } catch {
+        if (seq === addressLookupSeq) addressLookup.value = 'not_found';
+    }
+};
 
 // Set default ke metode pertama yang aktif setelah props tersedia
 const initPaymentMethod = () => {
@@ -310,6 +371,8 @@ const submitOrder = async () => {
                           recipient_name: customerName.value.trim(),
                           phone: recipientPhone.value.trim(),
                           address: deliveryAddress.value.trim(),
+                          latitude: deliveryPoint.value?.lat,
+                          longitude: deliveryPoint.value?.lng,
                           notes: deliveryNotes.value.trim() || undefined,
                           payment_method: selectedPaymentMethod.value,
                           items,
@@ -786,7 +849,16 @@ const submitOrder = async () => {
                             </div>
                         </div>
                         <div>
-                            <label for="delivery_address" class="text-xs font-bold text-slate-600">Alamat pengantaran</label>
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="delivery_address" class="text-xs font-bold text-slate-600">Alamat pengantaran</label>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-violet-700 hover:bg-violet-50"
+                                    @click="mapOpen = true"
+                                >
+                                    <MapPin class="h-3.5 w-3.5" /> {{ deliveryPoint ? 'Ubah titik peta' : 'Pilih di peta' }}
+                                </button>
+                            </div>
                             <textarea
                                 id="delivery_address"
                                 v-model="deliveryAddress"
@@ -796,6 +868,21 @@ const submitOrder = async () => {
                                 placeholder="Jalan, nomor rumah, dan patokan"
                                 class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
                             />
+                            <div v-if="deliveryPoint" class="mt-1.5 space-y-1.5" aria-live="polite">
+                                <p class="flex items-center gap-1.5 text-xs text-emerald-700">
+                                    <Check class="h-3.5 w-3.5 shrink-0" />
+                                    <span class="min-w-0 flex-1">
+                                        <template v-if="addressLookup === 'loading'">Titik peta tersimpan. Mencari alamatnya…</template>
+                                        <template v-else-if="addressLookup === 'not_found'">Titik peta tersimpan. Alamatnya tidak ditemukan otomatis, tulis sendiri di atas.</template>
+                                        <template v-else>Titik peta tersimpan. Lengkapi nomor rumah dan patokan bila belum ada.</template>
+                                    </span>
+                                    <button type="button" class="shrink-0 font-bold text-slate-500 hover:text-slate-700" @click="clearDeliveryPoint">Hapus titik</button>
+                                </p>
+                                <div v-if="suggestedAddress" class="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                                    <p>Alamat menurut peta: <span class="font-semibold text-slate-800">{{ suggestedAddress }}</span></p>
+                                    <button type="button" class="mt-1 font-bold text-violet-700 hover:underline" @click="applySuggestedAddress">Pakai alamat ini</button>
+                                </div>
+                            </div>
                         </div>
                         <div>
                             <label for="delivery_notes" class="text-xs font-bold text-slate-600">Catatan untuk toko (opsional)</label>
@@ -885,6 +972,8 @@ const submitOrder = async () => {
                 </div>
             </div>
         </div>
+
+        <AddressMapPicker v-if="mapOpen" :initial="deliveryPoint" @close="mapOpen = false" @confirm="onPointConfirmed" />
 
         <!-- Product Detail Bottom Sheet -->
         <div

@@ -46,6 +46,7 @@ import {
     UserRound,
     Users,
     Wallet,
+    MonitorSmartphone,
 } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -98,6 +99,8 @@ type NavItem = {
     centralKitchenOnly?: boolean;
     /** F10: menu Pengantaran — hanya tampil setelah modul Pesanan Antar dinyalakan (Fitur Tambahan). */
     deliveryMenu?: boolean;
+    /** Hanya tampil bila Layar Pelanggan dinyalakan di Pengaturan → Fitur. */
+    customerDisplayMenu?: boolean;
     /** F8: menu Saran menu — hanya tampil setelah modul Saran Menu dinyalakan (Fitur Tambahan). */
     upsellMenu?: boolean;
     /** Menu Kartu stempel: hanya tampil setelah modul Kartu Stempel dinyalakan di Pengaturan. */
@@ -160,6 +163,18 @@ const navigationSource: NavItem[] = [
         hideOnLaundry: true,
         hideOnWarehouse: true,
         hideOnOwner: true,
+    },
+    {
+        // Tidak disembunyikan dari pemilik: mengatur tampilan layar adalah wewenang pemilik/admin.
+        name: 'Layar Pelanggan',
+        href: '/pos/customer-display',
+        icon: MonitorSmartphone,
+        menuKey: 'pos',
+        section: 'kasir',
+        customerDisplayMenu: true,
+        posOnly: true,
+        hideOnLaundry: true,
+        hideOnWarehouse: true,
     },
     {
         name: 'Order Laundry',
@@ -517,6 +532,7 @@ const navigationItems = computed((): ProcessedNavItem[] => {
     const payrollEnabled = Boolean((page.props as { payroll_enabled?: boolean }).payroll_enabled);
     const centralKitchenEnabled = Boolean((page.props as { central_kitchen_enabled?: boolean }).central_kitchen_enabled);
     const deliveryEnabled = Boolean((page.props as { delivery_enabled?: boolean }).delivery_enabled);
+    const customerDisplayEnabled = Boolean((page.props as { customer_display_enabled?: boolean }).customer_display_enabled);
     const upsellEnabled = Boolean((page.props as { upsell_enabled?: boolean }).upsell_enabled);
     const stampCardEnabled = Boolean((page.props as { stamp_card_enabled?: boolean }).stamp_card_enabled);
     const pendingStockRequests = Number((page.props as { pending_stock_requests?: number }).pending_stock_requests ?? 0);
@@ -580,6 +596,7 @@ const navigationItems = computed((): ProcessedNavItem[] => {
         if (item.centralKitchenOnly && !centralKitchenEnabled) return [];
         if (item.requiresOwner && !isOwner) return [];
         if (item.deliveryMenu && !deliveryEnabled) return [];
+        if (item.customerDisplayMenu && !customerDisplayEnabled) return [];
         if (item.upsellMenu && !upsellEnabled) return [];
         if (item.stampCardMenu && !stampCardEnabled) return [];
         if (item.queueModuleOnly && !queueModuleEnabled) return [];

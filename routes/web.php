@@ -38,6 +38,11 @@ Route::get('/sitemap.xml', function () {
             'lastmod' => \App\Support\TutorialVideos::lastUpdated(),
         ]),
         [
+            'loc' => url('/afiliasi'),
+            'changefreq' => 'monthly',
+            'priority' => '0.6',
+        ],
+        [
             'loc' => url('/privacy'),
             'changefreq' => 'monthly',
             'priority' => '0.5',
@@ -438,17 +443,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware(['store.active', 'role.inventory'])->group(function () {
-        Route::get('product-categories', [App\Http\Controllers\ProductController::class, 'productCategoriesIndex'])
+        Route::get('product-categories', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesIndex'])
             ->name('product-categories.index');
-        Route::post('product-categories', [App\Http\Controllers\ProductController::class, 'productCategoriesStore'])
+        Route::post('product-categories', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesStore'])
             ->name('product-categories.store');
-        Route::post('product-categories/reorder', [App\Http\Controllers\ProductController::class, 'productCategoriesReorder'])
+        Route::post('product-categories/reorder', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesReorder'])
             ->name('product-categories.reorder');
-        Route::post('product-categories/quick', [App\Http\Controllers\ProductController::class, 'productCategoriesQuickStore'])
+        Route::post('product-categories/quick', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesQuickStore'])
             ->name('product-categories.quick-store');
-        Route::match(['put', 'patch'], 'product-categories/{product_category}', [App\Http\Controllers\ProductController::class, 'productCategoriesUpdate'])
+        Route::match(['put', 'patch'], 'product-categories/{product_category}', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesUpdate'])
             ->name('product-categories.update');
-        Route::delete('product-categories/{product_category}', [App\Http\Controllers\ProductController::class, 'productCategoriesDestroy'])
+        Route::delete('product-categories/{product_category}', [\App\Http\Controllers\ProductCategoryController::class, 'productCategoriesDestroy'])
             ->name('product-categories.destroy');
 
         // Grup pilihan tambahan (gula, topping, …). Nama route berawalan "products."
@@ -755,6 +760,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('pos')->name('pos.')->middleware(['store.active', 'role.pos'])->group(function () {
         Route::get('/', [App\Http\Controllers\POSController::class, 'index'])->name('index');
         Route::get('/cash-shift-current', [App\Http\Controllers\POSController::class, 'cashShiftCurrent'])->name('cash-shift-current');
+        // Layar Pelanggan (customer display): pengaturan + kiriman keadaan keranjang dari POS.
+        Route::get('/customer-display', [App\Http\Controllers\CustomerDisplayController::class, 'index'])->name('customer-display.index');
+        Route::post('/customer-display', [App\Http\Controllers\CustomerDisplayController::class, 'update'])->name('customer-display.update');
+        Route::post('/customer-display/regenerate', [App\Http\Controllers\CustomerDisplayController::class, 'regenerate'])->name('customer-display.regenerate');
+        Route::post('/customer-display/state', [App\Http\Controllers\CustomerDisplayController::class, 'push'])
+            ->middleware('throttle:600,1')
+            ->name('customer-display.push');
         Route::get('/transactions', [App\Http\Controllers\POSController::class, 'transactionHistory'])->name('transactions');
         Route::post('/transactions/{transaction}/void', [App\Http\Controllers\TransactionController::class, 'void'])->name('transactions.void');
         Route::post('/add-item', [App\Http\Controllers\POSController::class, 'addItem'])->name('add-item');
@@ -898,7 +910,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/cash-flow', [App\Http\Controllers\CashFlowController::class, 'index'])->name('cash-flow');
         Route::get('/cash-transactions', [App\Http\Controllers\CashTransactionController::class, 'report'])->name('cash-transactions');
         Route::get('/aging-payables', [App\Http\Controllers\AgingPayablesController::class, 'index'])->name('aging-payables');
-        Route::get('/tax/ppn-summary', [App\Http\Controllers\ReportController::class, 'taxPpnSummary'])->name('tax.ppn-summary');
+        Route::get('/tax/ppn-summary', [\App\Http\Controllers\FinancialReportController::class, 'taxPpnSummary'])->name('tax.ppn-summary');
         Route::get('/destructions', [App\Http\Controllers\StockReportController::class, 'destructions'])->name('destructions');
         Route::get('/stock-variance', [App\Http\Controllers\StockReportController::class, 'variance'])
             ->name('stock-variance')
@@ -923,16 +935,16 @@ Route::middleware(['auth', 'verified', 'store.active', 'role.backoffice'])->pref
     Route::post('/accounting-periods/{period}/reopen', [App\Http\Controllers\AccountingPeriodController::class, 'reopen'])->name('accounting-periods.reopen');
     Route::get('/journal', [App\Http\Controllers\JournalEntryController::class, 'index'])->name('journal');
     Route::post('/journal/{entry}/reverse', [App\Http\Controllers\JournalEntryController::class, 'reverse'])->name('journal.reverse');
-    Route::get('/trial-balance', [App\Http\Controllers\ReportController::class, 'financialTrialBalance'])->name('trial-balance');
-    Route::get('/balance-sheet', [App\Http\Controllers\ReportController::class, 'financialBalanceSheet'])->name('balance-sheet');
-    Route::post('/capital-injection', [App\Http\Controllers\ReportController::class, 'storeCapitalInjection'])->name('capital-injection');
-    Route::get('/income-statement', [App\Http\Controllers\ReportController::class, 'financialIncomeStatement'])->name('income-statement');
-    Route::get('/calk', [App\Http\Controllers\ReportController::class, 'financialCaLK'])->name('calk');
-    Route::get('/reconciliation', [App\Http\Controllers\ReportController::class, 'financialReconciliation'])->name('reconciliation');
-    Route::get('/statement-of-equity-changes', [App\Http\Controllers\ReportController::class, 'statementOfEquityChanges'])->name('statement-of-equity-changes');
-    Route::get('/cash-flow', [App\Http\Controllers\ReportController::class, 'financialCashFlow'])->name('cash-flow');
-    Route::post('/report-status', [App\Http\Controllers\ReportController::class, 'updateFinancialReportStatus'])->name('report-status');
-    Route::post('/report-reviewer', [App\Http\Controllers\ReportController::class, 'updateReportReviewer'])->name('report-reviewer');
+    Route::get('/trial-balance', [\App\Http\Controllers\FinancialReportController::class, 'financialTrialBalance'])->name('trial-balance');
+    Route::get('/balance-sheet', [\App\Http\Controllers\FinancialReportController::class, 'financialBalanceSheet'])->name('balance-sheet');
+    Route::post('/capital-injection', [\App\Http\Controllers\FinancialReportController::class, 'storeCapitalInjection'])->name('capital-injection');
+    Route::get('/income-statement', [\App\Http\Controllers\FinancialReportController::class, 'financialIncomeStatement'])->name('income-statement');
+    Route::get('/calk', [\App\Http\Controllers\FinancialReportController::class, 'financialCaLK'])->name('calk');
+    Route::get('/reconciliation', [\App\Http\Controllers\FinancialReportController::class, 'financialReconciliation'])->name('reconciliation');
+    Route::get('/statement-of-equity-changes', [\App\Http\Controllers\FinancialReportController::class, 'statementOfEquityChanges'])->name('statement-of-equity-changes');
+    Route::get('/cash-flow', [\App\Http\Controllers\FinancialReportController::class, 'financialCashFlow'])->name('cash-flow');
+    Route::post('/report-status', [\App\Http\Controllers\FinancialReportController::class, 'updateFinancialReportStatus'])->name('report-status');
+    Route::post('/report-reviewer', [\App\Http\Controllers\FinancialReportController::class, 'updateReportReviewer'])->name('report-reviewer');
 });
 
 // Owner Dashboard Routes
@@ -1069,6 +1081,14 @@ Route::get('/m/{slug}', [App\Http\Controllers\GuestMenuController::class, 'show'
 Route::get('/m/{slug}/status/{statusToken}', [App\Http\Controllers\GuestMenuController::class, 'status'])
     ->name('guest.menu.status');
 
+// ── Layar Pelanggan (publik lewat token): monitor kedua / tablet yang menghadap pembeli ──
+Route::get('/layar/{token}', [App\Http\Controllers\CustomerDisplayController::class, 'screen'])
+    ->middleware('throttle:60,1')
+    ->name('customer-display.screen');
+Route::get('/layar/{token}/state', [App\Http\Controllers\CustomerDisplayController::class, 'state'])
+    ->middleware('throttle:600,1')
+    ->name('customer-display.state');
+
 // ── Public Guest Routes: Pesan Antar (kurir toko) ──
 Route::get('/antar/{slug}', [App\Http\Controllers\GuestDeliveryController::class, 'show'])
     ->name('guest.delivery');
@@ -1097,6 +1117,10 @@ Route::prefix('api/guest')->name('guest.')->group(function () {
         ->name('delivery-order.store');
     Route::get('/delivery-order/{statusToken}/status', [App\Http\Controllers\GuestDeliveryController::class, 'statusJson'])
         ->name('delivery-order.status');
+    // Titik peta → alamat untuk form pesan antar (memanggil layanan luar, jadi dibatasi).
+    Route::post('/geocode/reverse', [App\Http\Controllers\GuestDeliveryController::class, 'reverseGeocode'])
+        ->middleware('throttle:20,1')
+        ->name('geocode.reverse');
 });
 
 // AI Assistant Routes

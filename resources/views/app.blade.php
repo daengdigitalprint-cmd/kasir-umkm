@@ -4,8 +4,10 @@
     // Landing memakai subset Tailwind yang sudah digabung ke landing.min.css, jadi
     // app.css (±250 KB) tidak perlu dimuat — hanya jika aset teroptimasi sudah ter-deploy.
     $skipAppCss = $isLandingIndex && \App\Support\LandingSeo::landingOptimized();
-    // HTML prerender landing (scripts/prerender-landing.mjs) untuk crawler tanpa JavaScript.
-    $landingPrerender = $isLandingIndex ? \App\Support\LandingSeo::landingPrerenderHtml() : null;
+    // HTML prerender halaman publik (scripts/prerender-landing.mjs) untuk crawler tanpa JavaScript.
+    $landingPrerender = isset($page) && is_array($page)
+        ? \App\Support\LandingSeo::pagePrerenderHtml((string) ($page['component'] ?? ''), is_array($page['props'] ?? null) ? $page['props'] : [])
+        : null;
     $serverStylesheets = isset($page) && is_array($page) ? \App\Support\LandingSeo::serverStylesheets((string) ($page['component'] ?? '')) : [];
 @endphp
 {{-- lp-no-transition: di landing, CSS transition dimatikan sampai stylesheet & script selesai dimuat (dilepas di Landing/Index.vue) --}}
@@ -195,6 +197,9 @@
         <meta name="twitter:image" content="{{ $landingServerSeo['og_image'] }}">
 
         <script type="application/ld+json">{!! $landingServerSeo['json_ld'] !!}</script>
+        @else
+        {{-- Halaman aplikasi (login, daftar, dashboard, dst.) tidak punya konten untuk mesin pencari. --}}
+        <meta name="robots" content="noindex, follow">
         @endif
 
         @if (! $pwaLogoOk && file_exists(public_path('apple-touch-icon.png')))
@@ -275,7 +280,23 @@
         </style>
 
         {{-- Production assets - use built assets directly --}}
-        @vite($skipAppCss ? ['resources/js/app.ts'] : ['resources/css/app.css', 'resources/js/app.ts'])
+        @php
+            $viteEntries = $skipAppCss ? ['resources/js/app.ts'] : ['resources/css/app.css', 'resources/js/app.ts'];
+            // Halaman ber-prerender (termasuk beranda): CSS komponen halaman + komponen yang diimpornya
+            // (mis. LandingNav) dipasang dari server. Tanpa ini CSS-nya baru dimuat JavaScript, sehingga
+            // tampilan tanpa JS berantakan dan, saat CSS akhirnya tiba, isi halaman meloncat (CLS beranda
+            // sempat 0,5–1,0: ikon AI di menu tampil raksasa dan mendorong hero ±1.270 px ke bawah).
+            if ($landingPrerender !== null) {
+                $viteEntries[] = 'resources/js/pages/'.$page['component'].'.vue';
+            }
+        @endphp
+        @vite($viteEntries)
+        @if ($isLandingIndex)
+            {{-- Font ikon beranda (±8 KB total) diunduh bersamaan dengan CSS, bukan setelahnya. --}}
+            @foreach (\App\Support\LandingSeo::landingFontPreloads() as $font)
+                <link rel="preload" href="{{ $font }}" as="font" type="font/woff2" crossorigin>
+            @endforeach
+        @endif
         @foreach ($serverStylesheets as $href)
             {{-- CSS halaman publik dimuat server (render-blocking, paling awal) agar halaman TIDAK pernah
                  tampil tanpa gaya. Sebelumnya CSS baru dipasang <Head> Inertia setelah Vue render, sehingga
@@ -317,7 +338,7 @@
         </script>
         
         @if ($landingPrerender !== null)
-            {{-- Sama seperti output @inertia, tetapi berisi HTML prerender landing untuk crawler.
+            {{-- Sama seperti output @inertia, tetapi berisi HTML prerender halaman publik untuk crawler.
                  Vue (createApp().mount) mengganti isinya saat JavaScript jalan. --}}
             <div id="app" data-page="{{ json_encode($page) }}">{!! $landingPrerender !!}</div>
         @else
@@ -374,7 +395,8 @@
 
                             // Selalu cek update sw.js dari server setiap halaman dimuat
                             // agar perbaikan service worker cepat aktif tanpa menunggu 24 jam.
-                            registration.update();
+                            // Gagal mengambil sw.js (offline, jaringan putus) tidak apa-apa: coba lagi di muat berikutnya.
+                            registration.update().catch(() => {});
                         })
                         .catch((error) => {
                             console.log('Service Worker registration failed:', error);

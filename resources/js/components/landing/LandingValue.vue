@@ -16,6 +16,8 @@ type DashboardTab = {
     src: string;
     /** Versi 800px untuk layar kecil (scripts/optimize-landing-images.py). */
     src800: string;
+    /** Versi 1000px untuk desktop (hero tampil 851px). */
+    src1000: string;
     /** Lebar asli `src` (untuk srcset). */
     srcWidth: number;
     active: boolean;
@@ -29,6 +31,7 @@ const tabs = computed<DashboardTab[]>(() => [
         iconSize: 18,
         src: '/kontrol-produk.webp',
         src800: '/kontrol-produk-800.webp',
+        src1000: '/kontrol-produk-1000.webp',
         srcWidth: 1550,
         active: true,
     },
@@ -39,6 +42,7 @@ const tabs = computed<DashboardTab[]>(() => [
         iconSize: 20,
         src: '/produk.webp',
         src800: '/produk-800.webp',
+        src1000: '/produk-1000.webp',
         srcWidth: 1660,
         active: false,
     },
@@ -49,6 +53,7 @@ const tabs = computed<DashboardTab[]>(() => [
         iconSize: 18,
         src: '/laporan-keuangan.webp',
         src800: '/laporan-keuangan-800.webp',
+        src1000: '/laporan-keuangan-1000.webp',
         srcWidth: 1872,
         active: false,
     },
@@ -59,6 +64,7 @@ const tabs = computed<DashboardTab[]>(() => [
         iconSize: 20,
         src: '/multi%20cabang.webp',
         src800: '/multi-cabang-800.webp',
+        src1000: '/multi-cabang-1000.webp',
         srcWidth: 1678,
         active: false,
     },
@@ -114,7 +120,7 @@ const tabs = computed<DashboardTab[]>(() => [
                         <div>
                             <img
                                 :src="tab.src"
-                                :srcset="`${tab.src800} 800w, ${tab.src} ${tab.srcWidth}w`"
+                                :srcset="`${tab.src800} 800w, ${tab.src1000} 1000w, ${tab.src} ${tab.srcWidth}w`"
                                 sizes="(max-width: 991px) 100vw, 851px"
                                 :alt="`Tampilan fitur ${tab.label} di Kasir UMKM by MaccaPOS`"
                                 :fetchpriority="tab.active ? 'high' : undefined"
@@ -141,7 +147,19 @@ const tabs = computed<DashboardTab[]>(() => [
                         <img width="255" height="264" :src="`${base}/img/shape/das_shape02.png`" alt="" loading="lazy" decoding="async" />
                     </div>
                     <div class="shape shape--5">
-                        <img width="1328" height="388" :src="`${base}/img/shape/circle-blur.webp`" alt="" loading="lazy" decoding="async" />
+                        <!-- Tampil ±(100vw − 24px), maks. 1328px. Versi 664px saja tampak buram di desktop (Lighthouse:
+                             resolusi rendah); 1328px lossless agar gradien tidak bergaris. Di layar <768px sizes sengaja
+                             50vw: ponsel DPR ~2 tetap memakai 664px (cukup untuk gradien blur), tidak mengunduh 44 KB. -->
+                        <img
+                            width="1328"
+                            height="388"
+                            :src="`${base}/img/shape/circle-blur.webp`"
+                            :srcset="`${base}/img/shape/circle-blur.webp 664w, ${base}/img/shape/circle-blur-1328.webp 1328w`"
+                            sizes="(max-width: 767px) 50vw, (max-width: 1352px) calc(100vw - 24px), 1328px"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                        />
                     </div>
                 </div>
             </div>

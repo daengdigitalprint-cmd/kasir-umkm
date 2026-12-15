@@ -17,6 +17,14 @@
         $canonical = route('blog.index');
         $heading = 'Blog Kasir UMKM';
     }
+
+    // Halaman 2, 3, dst.: canonical ke dirinya sendiri (bukan ke halaman 1) dan tetap boleh
+    // diindeks, agar Google terus merayapi tautan artikel lama di halaman-halaman itu.
+    if ($articles->currentPage() > 1) {
+        $canonical = $articles->url($articles->currentPage());
+        $pageTitle = preg_replace('/ — /', " — Halaman {$articles->currentPage()} — ", $pageTitle, 1);
+        $pageDescription = "Halaman {$articles->currentPage()}: ".$pageDescription;
+    }
 @endphp
 
 @section('title', $pageTitle)
@@ -24,7 +32,7 @@
 @section('meta')
     <meta name="description" content="{{ $pageDescription }}">
     <link rel="canonical" href="{{ $canonical }}">
-    @if ($articles->currentPage() > 1 || $activeTag)
+    @if ($activeTag)
         <meta name="robots" content="noindex, follow">
     @endif
     <meta property="og:type" content="website">
@@ -93,15 +101,14 @@
                         @foreach ($articles as $article)
                             <div class="card">
                                 <a class="card-link" href="{{ route('blog.show', $article->slug) }}">
-                                    @if ($article->featuredImageUrl())
-                                        @php $dim = $article->featuredImageDimensions(); @endphp
+                                    @if ($card = $article->featuredImageCard())
                                         <span class="thumb">
                                             <img
-                                                src="{{ $article->featuredImageUrl() }}"
+                                                src="{{ $card['url'] }}"
                                                 alt="{{ $article->featuredImageAlt() }}"
-                                                @if ($dim)
-                                                    width="{{ $dim['width'] }}"
-                                                    height="{{ $dim['height'] }}"
+                                                @if ($card['width'] && $card['height'])
+                                                    width="{{ $card['width'] }}"
+                                                    height="{{ $card['height'] }}"
                                                 @endif
                                                 loading="{{ $loop->first ? 'eager' : 'lazy' }}"
                                                 decoding="async"

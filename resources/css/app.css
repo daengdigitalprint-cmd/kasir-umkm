@@ -546,6 +546,17 @@ html.pos-invoice-open body {
     pointer-events: auto !important;
 }
 
+/*
+ * Dialog/Sheet reka-ui mematikan pointer-events di <body> selama terbuka. SweetAlert (peringatan,
+ * konfirmasi, minta PIN) dipasang langsung di <body>, di luar dialog itu, sehingga ikut tidak bisa
+ * diklik dan kliknya malah jatuh ke dialog di bawahnya — mis. peringatan stok saat popup bayar POS
+ * terbuka. Kontainer SweetAlert dihidupkan lagi; toast dikecualikan karena kontainernya memang
+ * sengaja tembus klik.
+ */
+body:not(.swal2-toast-shown) > .swal2-container {
+    pointer-events: auto !important;
+}
+
 /* POS invoice popup: smooth fade-in + subtle scale to prevent visual shift */
 .pos-invoice-popup {
     animation: pos-invoice-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both;

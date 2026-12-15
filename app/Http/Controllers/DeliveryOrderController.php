@@ -69,6 +69,8 @@ class DeliveryOrderController extends Controller
                 'phone' => $d->phone,
                 'whatsapp' => CustomerSegments::whatsappNumber($d->phone),
                 'address' => $d->address,
+                'latitude' => $d->latitude,
+                'longitude' => $d->longitude,
                 'notes' => $d->notes,
                 'delivery_fee' => (float) $d->delivery_fee,
                 'courier' => $d->courierLabel(),
