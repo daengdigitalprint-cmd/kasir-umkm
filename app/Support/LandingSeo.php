@@ -111,6 +111,17 @@ final class LandingSeo
                 $sastik.'nice-select.css',
                 $sastik.'main.css',
             ],
+            // Lihat <Head> di resources/js/pages/Landing/Tutorial.vue
+            'Landing/Tutorial' => [
+                $sastik.'bootstrap.min.css',
+                $sastik.'fontawesome.css',
+                $sastik.'animate.css',
+                $sastik.'swiper.min.css',
+                $sastik.'odometer.css',
+                $sastik.'nice-select.css',
+                $sastik.'main.css',
+                '/css/landing-custom.css',
+            ],
             // Lihat <Head> di Privacy.vue / Terms.vue / RefundPolicy.vue (CSS lain di sana async).
             'Landing/Privacy', 'Landing/Terms', 'Landing/RefundPolicy' => [
                 $sastik.'bootstrap.min.css',
@@ -141,6 +152,78 @@ final class LandingSeo
         $html = trim((string) file_get_contents($path));
 
         return $html !== '' ? self::injectLatestArticles(self::injectLivePrices($html)) : null;
+    }
+
+    /**
+     * Halaman publik selain beranda yang juga di-prerender (scripts/prerender-landing.mjs).
+     * Kunci = komponen Inertia; file = nama di resources/prerender/; props = props yang
+     * menentukan isi halaman (dicocokkan agar prerender basi tidak pernah disajikan).
+     *
+     * @var array<string, array{file: string, path: string, props: list<string>}>
+     */
+    public const PAGE_PRERENDERS = [
+        'Landing/Panduan' => ['file' => 'panduan', 'path' => '/panduan', 'props' => []],
+        'Landing/Tutorial' => ['file' => 'tutorial', 'path' => '/tutorial', 'props' => ['tutorial']],
+        'Landing/Privacy' => ['file' => 'privacy', 'path' => '/privacy', 'props' => []],
+        'Landing/RefundPolicy' => ['file' => 'refund', 'path' => '/refund', 'props' => []],
+        'Landing/Terms' => ['file' => 'terms', 'path' => '/terms', 'props' => []],
+        'Affiliate/Landing' => ['file' => 'afiliasi', 'path' => '/afiliasi', 'props' => ['rules', 'examples', 'viewer', 'adminPreview']],
+    ];
+
+    /**
+     * HTML prerender untuk <div id="app"> halaman publik (crawler tanpa JavaScript).
+     *
+     * Hanya untuk tamu, dan hanya bila props konten saat prerender sama dengan sekarang
+     * (resources/prerender/<file>.props.json). Bila konten sudah berubah (mis. video
+     * tutorial baru, aturan komisi afiliasi diubah) prerender dianggap basi -> null,
+     * sehingga blade kembali ke @inertia biasa dan crawler tidak melihat data lama.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public static function pagePrerenderHtml(string $component, array $props): ?string
+    {
+        if ($component === 'Landing/Index') {
+            return self::landingPrerenderHtml();
+        }
+
+        $config = self::PAGE_PRERENDERS[$component] ?? null;
+        if ($config === null || auth()->check()) {
+            return null;
+        }
+
+        $htmlPath = resource_path("prerender/{$config['file']}.html");
+        $propsPath = resource_path("prerender/{$config['file']}.props.json");
+        if (! is_file($htmlPath) || ! is_file($propsPath)) {
+            return null;
+        }
+
+        $stored = json_decode((string) file_get_contents($propsPath), true);
+        if (! is_array($stored) || $stored != self::prerenderContentProps($component, $props)) {
+            return null;
+        }
+
+        $html = trim((string) file_get_contents($htmlPath));
+
+        return $html !== '' ? str_replace('__SITE_URL__', rtrim(url('/'), '/'), $html) : null;
+    }
+
+    /**
+     * Props konten halaman, dinormalkan lewat JSON agar sebanding dengan file
+     * .props.json yang ditulis skrip prerender.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    public static function prerenderContentProps(string $component, array $props): array
+    {
+        $keys = self::PAGE_PRERENDERS[$component]['props'] ?? [];
+        $picked = [];
+        foreach ($keys as $key) {
+            $picked[$key] = $props[$key] ?? null;
+        }
+        $normalized = json_decode((string) json_encode($picked), true);
+
+        return is_array($normalized) ? $normalized : [];
     }
 
     /**
@@ -384,6 +467,19 @@ final class LandingSeo
                 $ogImageWidth,
                 $ogImageHeight,
             ),
+            'Affiliate/Landing' => [
+                ...self::policyServerSeo(
+                    url('/afiliasi'),
+                    'Program Afiliasi Aplikasi Kasir — '.self::SITE_NAME,
+                    'Program afiliasi Kasir UMKM: daftar gratis, bagikan link Anda, dan dapatkan komisi dari setiap toko yang berlangganan lewat link tersebut.',
+                    'Program Afiliasi',
+                    $ogImage,
+                    $ogImageType,
+                    $ogImageWidth,
+                    $ogImageHeight,
+                ),
+                'og_type' => 'website',
+            ],
             default => null,
         };
     }

@@ -23,7 +23,7 @@ function simpanGambar(string $nama, int $w, int $h): string
     return $path;
 }
 
-function buatArtikel(string $judul, ?string $gambar = null, int $menitLalu = 1): Article
+function buatArtikelBergambar(string $judul, ?string $gambar = null, int $menitLalu = 1): Article
 {
     return Article::query()->create([
         'title' => $judul,
@@ -41,7 +41,7 @@ function buatArtikel(string $judul, ?string $gambar = null, int $menitLalu = 1):
 it('memakai dimensi asli gambar pada kartu, bukan ukuran tetap', function (int $w, int $h) {
     Storage::fake('public');
 
-    buatArtikel('Artikel Bergambar', simpanGambar("u-{$w}x{$h}.jpg", $w, $h));
+    buatArtikelBergambar('Artikel Bergambar', simpanGambar("u-{$w}x{$h}.jpg", $w, $h));
 
     $this->get('/blog')
         ->assertOk()
@@ -61,7 +61,7 @@ it('memakai dimensi asli gambar pada kartu, bukan ukuran tetap', function (int $
 it('tidak memotong thumbnail kartu', function () {
     Storage::fake('public');
 
-    buatArtikel('Artikel Bergambar', simpanGambar('u.jpg', 1280, 720));
+    buatArtikelBergambar('Artikel Bergambar', simpanGambar('u.jpg', 1280, 720));
 
     $html = $this->get('/blog')->assertOk()->getContent();
 
@@ -77,7 +77,7 @@ it('membagi halaman setelah lebih dari 10 artikel', function () {
     Storage::fake('public');
 
     foreach (range(1, 11) as $i) {
-        buatArtikel("Artikel Nomor {$i}", null, $i);
+        buatArtikelBergambar("Artikel Nomor {$i}", null, $i);
     }
 
     $halaman1 = $this->get('/blog')->assertOk();
@@ -86,15 +86,18 @@ it('membagi halaman setelah lebih dari 10 artikel', function () {
     expect(substr_count($halaman1->getContent(), 'class="card"'))->toBe(10)
         ->and(substr_count($halaman2->getContent(), 'class="card"'))->toBe(1);
 
-    // Halaman lanjutan tidak diindeks, tapi tautannya tetap diikuti.
-    $halaman2->assertSee('noindex, follow', false);
+    // Halaman lanjutan boleh diindeks dengan canonical ke dirinya sendiri (bukan ke halaman 1),
+    // agar Google terus merayapi tautan artikel lama di sana.
+    $halaman2->assertDontSee('noindex', false)
+        ->assertSee('<link rel="canonical" href="'.url('/blog?page=2').'">', false)
+        ->assertSee('Halaman 2', false);
 });
 
 it('tidak menampilkan pagination bila artikel 10 atau kurang', function () {
     Storage::fake('public');
 
     foreach (range(1, 10) as $i) {
-        buatArtikel("Artikel Nomor {$i}", null, $i);
+        buatArtikelBergambar("Artikel Nomor {$i}", null, $i);
     }
 
     $this->get('/blog')->assertOk()->assertDontSee('class="pagination"', false);

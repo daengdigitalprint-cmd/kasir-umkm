@@ -17,6 +17,14 @@
         $canonical = route('blog.index');
         $heading = 'Blog Kasir UMKM';
     }
+
+    // Halaman 2, 3, dst.: canonical ke dirinya sendiri (bukan ke halaman 1) dan tetap boleh
+    // diindeks, agar Google terus merayapi tautan artikel lama di halaman-halaman itu.
+    if ($articles->currentPage() > 1) {
+        $canonical = $articles->url($articles->currentPage());
+        $pageTitle = preg_replace('/ — /', " — Halaman {$articles->currentPage()} — ", $pageTitle, 1);
+        $pageDescription = "Halaman {$articles->currentPage()}: ".$pageDescription;
+    }
 @endphp
 
 @section('title', $pageTitle)
@@ -24,7 +32,7 @@
 @section('meta')
     <meta name="description" content="{{ $pageDescription }}">
     <link rel="canonical" href="{{ $canonical }}">
-    @if ($articles->currentPage() > 1 || $activeTag)
+    @if ($activeTag)
         <meta name="robots" content="noindex, follow">
     @endif
     <meta property="og:type" content="website">

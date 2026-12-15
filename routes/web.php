@@ -38,6 +38,11 @@ Route::get('/sitemap.xml', function () {
             'lastmod' => \App\Support\TutorialVideos::lastUpdated(),
         ]),
         [
+            'loc' => url('/afiliasi'),
+            'changefreq' => 'monthly',
+            'priority' => '0.6',
+        ],
+        [
             'loc' => url('/privacy'),
             'changefreq' => 'monthly',
             'priority' => '0.5',

@@ -4,8 +4,10 @@
     // Landing memakai subset Tailwind yang sudah digabung ke landing.min.css, jadi
     // app.css (±250 KB) tidak perlu dimuat — hanya jika aset teroptimasi sudah ter-deploy.
     $skipAppCss = $isLandingIndex && \App\Support\LandingSeo::landingOptimized();
-    // HTML prerender landing (scripts/prerender-landing.mjs) untuk crawler tanpa JavaScript.
-    $landingPrerender = $isLandingIndex ? \App\Support\LandingSeo::landingPrerenderHtml() : null;
+    // HTML prerender halaman publik (scripts/prerender-landing.mjs) untuk crawler tanpa JavaScript.
+    $landingPrerender = isset($page) && is_array($page)
+        ? \App\Support\LandingSeo::pagePrerenderHtml((string) ($page['component'] ?? ''), is_array($page['props'] ?? null) ? $page['props'] : [])
+        : null;
     $serverStylesheets = isset($page) && is_array($page) ? \App\Support\LandingSeo::serverStylesheets((string) ($page['component'] ?? '')) : [];
 @endphp
 {{-- lp-no-transition: di landing, CSS transition dimatikan sampai stylesheet & script selesai dimuat (dilepas di Landing/Index.vue) --}}
@@ -195,6 +197,9 @@
         <meta name="twitter:image" content="{{ $landingServerSeo['og_image'] }}">
 
         <script type="application/ld+json">{!! $landingServerSeo['json_ld'] !!}</script>
+        @else
+        {{-- Halaman aplikasi (login, daftar, dashboard, dst.) tidak punya konten untuk mesin pencari. --}}
+        <meta name="robots" content="noindex, follow">
         @endif
 
         @if (! $pwaLogoOk && file_exists(public_path('apple-touch-icon.png')))
@@ -275,7 +280,16 @@
         </style>
 
         {{-- Production assets - use built assets directly --}}
-        @vite($skipAppCss ? ['resources/js/app.ts'] : ['resources/css/app.css', 'resources/js/app.ts'])
+        @php
+            $viteEntries = $skipAppCss ? ['resources/js/app.ts'] : ['resources/css/app.css', 'resources/js/app.ts'];
+            // Halaman ber-prerender (selain beranda): CSS komponen halaman + komponen yang diimpornya
+            // (mis. LandingNav) dipasang dari server. Tanpa ini CSS-nya baru dimuat JavaScript, sehingga
+            // tampilan tanpa JS (crawler, pratinjau) berantakan.
+            if ($landingPrerender !== null && ! $isLandingIndex) {
+                $viteEntries[] = 'resources/js/pages/'.$page['component'].'.vue';
+            }
+        @endphp
+        @vite($viteEntries)
         @foreach ($serverStylesheets as $href)
             {{-- CSS halaman publik dimuat server (render-blocking, paling awal) agar halaman TIDAK pernah
                  tampil tanpa gaya. Sebelumnya CSS baru dipasang <Head> Inertia setelah Vue render, sehingga
@@ -317,7 +331,7 @@
         </script>
         
         @if ($landingPrerender !== null)
-            {{-- Sama seperti output @inertia, tetapi berisi HTML prerender landing untuk crawler.
+            {{-- Sama seperti output @inertia, tetapi berisi HTML prerender halaman publik untuk crawler.
                  Vue (createApp().mount) mengganti isinya saat JavaScript jalan. --}}
             <div id="app" data-page="{{ json_encode($page) }}">{!! $landingPrerender !!}</div>
         @else

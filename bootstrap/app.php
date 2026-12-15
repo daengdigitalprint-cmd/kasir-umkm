@@ -45,6 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // www/http -> https://APP_URL (301) supaya Google hanya melihat satu alamat.
         $middleware->prepend(\App\Http\Middleware\RedirectToCanonicalHost::class);
 
+        // nosniff, SAMEORIGIN, Referrer-Policy untuk semua respons (web & API).
+        $middleware->append(\App\Http\Middleware\AddSecurityHeaders::class);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
