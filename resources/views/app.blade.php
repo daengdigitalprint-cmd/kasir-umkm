@@ -282,14 +282,21 @@
         {{-- Production assets - use built assets directly --}}
         @php
             $viteEntries = $skipAppCss ? ['resources/js/app.ts'] : ['resources/css/app.css', 'resources/js/app.ts'];
-            // Halaman ber-prerender (selain beranda): CSS komponen halaman + komponen yang diimpornya
+            // Halaman ber-prerender (termasuk beranda): CSS komponen halaman + komponen yang diimpornya
             // (mis. LandingNav) dipasang dari server. Tanpa ini CSS-nya baru dimuat JavaScript, sehingga
-            // tampilan tanpa JS (crawler, pratinjau) berantakan.
-            if ($landingPrerender !== null && ! $isLandingIndex) {
+            // tampilan tanpa JS berantakan dan, saat CSS akhirnya tiba, isi halaman meloncat (CLS beranda
+            // sempat 0,5–1,0: ikon AI di menu tampil raksasa dan mendorong hero ±1.270 px ke bawah).
+            if ($landingPrerender !== null) {
                 $viteEntries[] = 'resources/js/pages/'.$page['component'].'.vue';
             }
         @endphp
         @vite($viteEntries)
+        @if ($isLandingIndex)
+            {{-- Font ikon beranda (±8 KB total) diunduh bersamaan dengan CSS, bukan setelahnya. --}}
+            @foreach (\App\Support\LandingSeo::landingFontPreloads() as $font)
+                <link rel="preload" href="{{ $font }}" as="font" type="font/woff2" crossorigin>
+            @endforeach
+        @endif
         @foreach ($serverStylesheets as $href)
             {{-- CSS halaman publik dimuat server (render-blocking, paling awal) agar halaman TIDAK pernah
                  tampil tanpa gaya. Sebelumnya CSS baru dipasang <Head> Inertia setelah Vue render, sehingga

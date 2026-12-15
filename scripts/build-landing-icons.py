@@ -97,7 +97,7 @@ def main():
         # ?v=<hash isi font> supaya browser tidak memakai subset lama dari cache saat ikon bertambah.
         ver = hashlib.md5((OUT_FONTS / out).read_bytes()).hexdigest()[:8]
         faces.append(
-            "@font-face{font-family:'%s';font-style:normal;font-weight:%d;font-display:block;"
+            "@font-face{font-family:'%s';font-style:normal;font-weight:%d;font-display:swap;"
             'src:url("../fonts/landing/%s?v=%s") format("woff2")}' % (family, weight, out, ver)
         )
 

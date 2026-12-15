@@ -58,6 +58,33 @@ final class LandingSeo
     }
 
     /**
+     * URL font ikon (woff2 + ?v=) yang dipakai landing.min.css, untuk <link rel="preload">.
+     * Diambil dari CSS-nya sendiri supaya versinya selalu sama persis (preload yang URL-nya
+     * beda dari CSS justru membuat font diunduh dua kali).
+     *
+     * @return list<string>
+     */
+    public static function landingFontPreloads(): array
+    {
+        if (! self::landingOptimized()) {
+            return [];
+        }
+
+        return \Illuminate\Support\Facades\Cache::rememberForever(
+            'landing-font-preloads:'.self::landingAssetVersion(),
+            function (): array {
+                $css = (string) file_get_contents(public_path('sastik-assets/css/landing.min.css'));
+                preg_match_all('#\.\./fonts/landing/([\w.-]+\.woff2\?v=[0-9a-f]+)#', $css, $m);
+
+                return array_values(array_map(
+                    fn (string $file): string => '/sastik-assets/fonts/landing/'.$file,
+                    array_unique($m[1]),
+                ));
+            },
+        );
+    }
+
+    /**
      * true jika aset landing teroptimasi tersedia di server:
      *  - landing.min.css + font ikon subset (scripts/build-landing-css.mjs, build-landing-icons.py)
      *  - gsap-core.min.js (GSAP core saja, tanpa ScrollTrigger/SplitText dari plugin.js)

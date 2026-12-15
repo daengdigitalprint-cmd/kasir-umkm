@@ -65,3 +65,23 @@ it('mengirim header keamanan dasar', function () {
 it('memasukkan halaman afiliasi ke sitemap', function () {
     $this->get('/sitemap.xml')->assertOk()->assertSee('<loc>'.url('/afiliasi').'</loc>', false);
 });
+
+it('memasang preload font ikon beranda dengan versi yang sama seperti di CSS-nya', function () {
+    if (! LandingSeo::landingOptimized()) {
+        $this->markTestSkipped('Aset landing teroptimasi tidak ada.');
+    }
+
+    $fonts = LandingSeo::landingFontPreloads();
+    expect($fonts)->toHaveCount(3);
+
+    $css = file_get_contents(public_path('sastik-assets/css/landing.min.css'));
+    expect($css)->not->toContain('font-display:block');
+    foreach ($fonts as $font) {
+        expect($css)->toContain('../fonts/landing/'.basename($font));
+    }
+
+    $html = $this->get('/')->assertOk()->getContent();
+    foreach ($fonts as $font) {
+        expect($html)->toContain('<link rel="preload" href="'.$font.'" as="font" type="font/woff2" crossorigin>');
+    }
+});
