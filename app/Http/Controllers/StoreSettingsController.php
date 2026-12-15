@@ -8,6 +8,7 @@ use App\Services\ModuleService;
 use App\Support\Accounting\ChartOfAccountsBootstrap;
 use App\Support\BusinessTypePresets;
 use App\Support\PlanModules;
+use App\Support\ReceiptSettings;
 use App\Support\StoreDefaultProductCategories;
 use App\Support\StoreLocationType;
 use App\Support\StorePlanLimits;
@@ -46,6 +47,7 @@ class StoreSettingsController extends Controller
             'receipt_show_address' => 'sometimes|boolean',
             'receipt_show_phone' => 'sometimes|boolean',
             'receipt_show_logo' => 'sometimes|boolean',
+            'receipt_show_branding' => 'sometimes|boolean',
             'receipt_paper_width' => 'nullable|string|in:58,80',
             'batch_tracking_enabled' => 'sometimes|boolean',
             'batch_expiry_warn_days' => 'sometimes|integer|min:1|max:365',
@@ -430,14 +432,19 @@ class StoreSettingsController extends Controller
             'receipt_show_address',
             'receipt_show_phone',
             'receipt_show_logo',
+            'receipt_show_branding',
             'receipt_paper_width',
         ];
+        // Tanda Kasir UMKM hanya boleh diatur toko berbayar; kiriman dari toko lain diabaikan.
+        if (ReceiptSettings::brandingLocked($store)) {
+            unset($validated['receipt_show_branding']);
+        }
         foreach ($receiptKeys as $key) {
             if (! array_key_exists($key, $validated)) {
                 continue;
             }
             $val = $validated[$key];
-            if (in_array($key, ['receipt_show_address', 'receipt_show_phone', 'receipt_show_logo'], true)) {
+            if (in_array($key, ['receipt_show_address', 'receipt_show_phone', 'receipt_show_logo', 'receipt_show_branding'], true)) {
                 $settings[$key] = (bool) $val;
             } else {
                 $settings[$key] = $val;

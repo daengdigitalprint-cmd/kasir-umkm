@@ -72,6 +72,8 @@ interface StoreProps {
     receipt_show_address?: boolean;
     receipt_show_phone?: boolean;
     receipt_show_logo?: boolean;
+    receipt_show_branding?: boolean;
+    receipt_branding_locked?: boolean;
     receipt_paper_width?: string;
     batch_tracking_enabled?: boolean;
     batch_expiry_warn_days?: number;
@@ -235,6 +237,7 @@ const storeForm = useForm({
     receipt_show_address: s.value?.receipt_show_address !== false,
     receipt_show_phone: s.value?.receipt_show_phone !== false,
     receipt_show_logo: s.value?.receipt_show_logo !== false,
+    receipt_show_branding: s.value?.receipt_show_branding !== false,
     receipt_paper_width: s.value?.receipt_paper_width ?? '80',
     // Stok & gudang
     batch_tracking_enabled: s.value?.batch_tracking_enabled === true || isPharmacy.value,
@@ -290,6 +293,7 @@ const SECTION_FIELDS: Partial<Record<Section, string[]>> = {
         'receipt_show_address',
         'receipt_show_phone',
         'receipt_show_logo',
+        'receipt_show_branding',
         'receipt_paper_width',
     ],
     stok: [
@@ -1118,6 +1122,21 @@ const inputClass =
                             ><input v-model="storeForm.receipt_show_phone" type="checkbox" class="rounded text-primary" /> Tampilkan telepon
                             toko</label
                         >
+                        <label class="flex items-start gap-2" :class="{ 'text-slate-400': s?.receipt_branding_locked }">
+                            <input
+                                v-model="storeForm.receipt_show_branding"
+                                type="checkbox"
+                                class="mt-0.5 rounded text-primary"
+                                :disabled="s?.receipt_branding_locked"
+                                data-testid="saklar-tanda-kasir-umkm"
+                            />
+                            <span>
+                                Tampilkan tulisan "Kasir UMKM by MaccaPOS" di bawah struk
+                                <span v-if="s?.receipt_branding_locked" class="block text-xs text-slate-500">
+                                    Selalu tampil di paket Gratis dan masa coba. Berlangganan untuk bisa menyembunyikannya.
+                                </span>
+                            </span>
+                        </label>
                     </div>
                 </div>
             </SettingsCard>

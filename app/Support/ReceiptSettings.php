@@ -7,10 +7,31 @@ use App\Models\Store;
 class ReceiptSettings
 {
     /**
-     * Baris tanda di kaki struk untuk toko paket Gratis (Starter). Toko berbayar dan toko
-     * yang sedang masa coba tidak mendapat baris ini.
+     * Baris tanda di kaki struk. Wajib untuk toko paket Gratis (Starter) dan toko yang sedang
+     * masa coba; toko berbayar boleh mematikannya lewat saklar `receipt_show_branding`
+     * (bawaan: menyala).
      */
     public const WATERMARK = ['Kasir UMKM by MaccaPOS', 'kasirumkm.web.id'];
+
+    /**
+     * Tanda tidak boleh dimatikan: toko belum berbayar (paket Gratis, langganan tidak aktif)
+     * atau masih dalam masa coba Pro.
+     */
+    public static function brandingLocked(Store $store): bool
+    {
+        $onTrial = (bool) $store->pro_trial_active
+            && $store->pro_trial_end !== null
+            && $store->pro_trial_end->isFuture();
+
+        return $onTrial || ! StorePlanLimits::allowsAdvancedRetailFeatures($store);
+    }
+
+    /** Apakah tanda dicetak di struk toko ini. */
+    public static function showsBranding(Store $store): bool
+    {
+        return self::brandingLocked($store)
+            || (bool) (($store->settings ?? [])['receipt_show_branding'] ?? true);
+    }
 
     /** URL path sama origin (hindari salah host jika APP_URL beda dengan domain akses, mis. Herd). */
     private static function publicStoragePath(?string $relativePath): ?string
@@ -79,7 +100,7 @@ class ReceiptSettings
             'paper_width_mm' => $paperMm,
             'address' => (string) ($store->address ?? ''),
             'phone' => (string) ($store->phone ?? ''),
-            'watermark' => PlanModules::onFreePlan($store) ? self::WATERMARK : [],
+            'watermark' => self::showsBranding($store) ? self::WATERMARK : [],
         ];
     }
 }
