@@ -29,6 +29,11 @@ JOBS = [
     ('produk.webp', 'produk-800.webp', 800, False),
     ('laporan-keuangan.webp', 'laporan-keuangan-800.webp', 800, False),
     ('multi cabang.webp', 'multi-cabang-800.webp', 800, False),
+    # srcset desktop: hero tampil 851 px -> 1000 px (tanpa ini desktop memuat versi asli 1.550-1.872 px).
+    ('kontrol-produk.webp', 'kontrol-produk-1000.webp', 1000, False),
+    ('produk.webp', 'produk-1000.webp', 1000, False),
+    ('laporan-keuangan.webp', 'laporan-keuangan-1000.webp', 1000, False),
+    ('multi cabang.webp', 'multi-cabang-1000.webp', 1000, False),
     ('sastik-assets/img/shape/circle-blur.png', 'sastik-assets/img/shape/circle-blur.webp', 664, False),  # gradien blur: setengah resolusi tak terlihat bedanya
     ('sastik-assets/img/pricing/img01.png', 'sastik-assets/img/pricing/img01.webp', None, False),
 ]
