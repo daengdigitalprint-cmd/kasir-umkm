@@ -147,7 +147,18 @@ const tabs = computed<DashboardTab[]>(() => [
                         <img width="255" height="264" :src="`${base}/img/shape/das_shape02.png`" alt="" loading="lazy" decoding="async" />
                     </div>
                     <div class="shape shape--5">
-                        <img width="1328" height="388" :src="`${base}/img/shape/circle-blur.webp`" alt="" loading="lazy" decoding="async" />
+                        <!-- Tampil ±(100vw − 24px), maks. 1328px. Versi 664px saja tampak buram di desktop (Lighthouse:
+                             resolusi rendah); 1328px lossless agar gradien tidak bergaris. -->
+                        <img
+                            width="1328"
+                            height="388"
+                            :src="`${base}/img/shape/circle-blur.webp`"
+                            :srcset="`${base}/img/shape/circle-blur.webp 664w, ${base}/img/shape/circle-blur-1328.webp 1328w`"
+                            sizes="(max-width: 1352px) calc(100vw - 24px), 1328px"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                        />
                     </div>
                 </div>
             </div>

@@ -12010,6 +12010,8 @@ Overlay
     top: 0;
     height: 100%;
     width: 64px;
+    object-fit: cover;
+    object-position: 50% 0;
     mix-blend-mode: exclusion; }
     @media (max-width: 1199px) {
       .body-container .xb-line-pattern img {

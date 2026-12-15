@@ -35,6 +35,8 @@ JOBS = [
     ('laporan-keuangan.webp', 'laporan-keuangan-1000.webp', 1000, False),
     ('multi cabang.webp', 'multi-cabang-1000.webp', 1000, False),
     ('sastik-assets/img/shape/circle-blur.png', 'sastik-assets/img/shape/circle-blur.webp', 664, False),  # gradien blur: setengah resolusi tak terlihat bedanya
+    # srcset desktop (tampil s.d. 1328px). Lossless: alpha lossy membuat gradien bergaris.
+    ('sastik-assets/img/shape/circle-blur.png', 'sastik-assets/img/shape/circle-blur-1328.webp', None, True),
     ('sastik-assets/img/pricing/img01.png', 'sastik-assets/img/pricing/img01.webp', None, False),
 ]
 

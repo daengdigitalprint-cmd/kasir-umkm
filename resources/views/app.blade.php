@@ -395,7 +395,8 @@
 
                             // Selalu cek update sw.js dari server setiap halaman dimuat
                             // agar perbaikan service worker cepat aktif tanpa menunggu 24 jam.
-                            registration.update();
+                            // Gagal mengambil sw.js (offline, jaringan putus) tidak apa-apa: coba lagi di muat berikutnya.
+                            registration.update().catch(() => {});
                         })
                         .catch((error) => {
                             console.log('Service Worker registration failed:', error);
