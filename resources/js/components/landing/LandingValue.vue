@@ -148,13 +148,14 @@ const tabs = computed<DashboardTab[]>(() => [
                     </div>
                     <div class="shape shape--5">
                         <!-- Tampil ±(100vw − 24px), maks. 1328px. Versi 664px saja tampak buram di desktop (Lighthouse:
-                             resolusi rendah); 1328px lossless agar gradien tidak bergaris. -->
+                             resolusi rendah); 1328px lossless agar gradien tidak bergaris. Di layar <768px sizes sengaja
+                             50vw: ponsel DPR ~2 tetap memakai 664px (cukup untuk gradien blur), tidak mengunduh 44 KB. -->
                         <img
                             width="1328"
                             height="388"
                             :src="`${base}/img/shape/circle-blur.webp`"
                             :srcset="`${base}/img/shape/circle-blur.webp 664w, ${base}/img/shape/circle-blur-1328.webp 1328w`"
-                            sizes="(max-width: 1352px) calc(100vw - 24px), 1328px"
+                            sizes="(max-width: 767px) 50vw, (max-width: 1352px) calc(100vw - 24px), 1328px"
                             alt=""
                             loading="lazy"
                             decoding="async"
