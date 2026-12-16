@@ -12,6 +12,13 @@
     $jsonFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $og = \App\Support\LandingSeo::openGraphImage();
 
+    // Halaman fitur (App\Support\HalamanFitur) mengganti teks "aplikasi kasir [jenis usaha]".
+    $namaKecil = \Illuminate\Support\Str::lower($page['name']);
+    $crumb = $page['crumb'] ?? 'Aplikasi Kasir '.$page['name'];
+    $featuresTitle = $page['features_title'] ?? 'Fitur kasir yang dipakai '.$page['audience'];
+    $pricingTitle = $page['pricing_title'] ?? 'Harga aplikasi kasir '.$namaKecil;
+    $faqTitle = $page['faq_title'] ?? 'Pertanyaan seputar aplikasi kasir '.$namaKecil;
+
     $schema = [
         '@context' => 'https://schema.org',
         '@graph' => [
@@ -31,7 +38,7 @@
                 '@id' => $canonical.'#breadcrumb',
                 'itemListElement' => [
                     ['@type' => 'ListItem', 'position' => 1, 'name' => 'Beranda', 'item' => url('/')],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Aplikasi Kasir '.$page['name'], 'item' => $canonical],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => $crumb, 'item' => $canonical],
                 ],
             ],
             [
@@ -47,7 +54,7 @@
 @endphp
 
 @section('title', $page['title'])
-@section('brand_tag', 'Jenis Usaha')
+@section('brand_tag', $page['brand_tag'] ?? 'Jenis Usaha')
 
 @section('meta')
     <meta name="description" content="{{ $page['description'] }}">
@@ -125,7 +132,7 @@
         <div class="wrap">
             <nav class="crumbs" aria-label="Breadcrumb">
                 <a href="{{ url('/') }}">Beranda</a><span class="s">/</span>
-                <span>Aplikasi Kasir {{ $page['name'] }}</span>
+                <span>{{ $crumb }}</span>
             </nav>
             <div class="ju-hero-grid">
                 <div>
@@ -134,7 +141,11 @@
                     <p class="lead">{{ $page['lead'] }}</p>
                     <div class="ju-acts">
                         <a class="btn btn-primary" href="{{ url('/register') }}">Coba gratis sekarang</a>
-                        <a class="btn btn-ghost" href="{{ url('/panduan') }}">Lihat panduan</a>
+                        @if (! empty($page['cta']))
+                            <a class="btn btn-ghost" href="{{ $page['cta']['url'] }}" target="_blank" rel="noopener">{{ $page['cta']['label'] }}</a>
+                        @else
+                            <a class="btn btn-ghost" href="{{ url('/panduan') }}">Lihat panduan</a>
+                        @endif
                     </div>
                     <p class="ju-note">Paket {{ $pricing['free']['name'] }} gratis selamanya. Tanpa kartu kredit. Jalan di HP, tablet, dan laptop.</p>
                 </div>
@@ -169,7 +180,7 @@
 
     <section class="ju-sec" id="fitur">
         <div class="wrap">
-            <h2>Fitur kasir yang dipakai {{ $page['audience'] }}</h2>
+            <h2>{{ $featuresTitle }}</h2>
             <p class="sub">{{ $page['features_sub'] }}</p>
             <div class="ju-grid three">
                 @foreach ($page['features'] as $f)
@@ -199,7 +210,7 @@
 
     <section class="ju-sec" id="harga">
         <div class="wrap">
-            <h2>Harga aplikasi kasir {{ \Illuminate\Support\Str::lower($page['name']) }}</h2>
+            <h2>{{ $pricingTitle }}</h2>
             <p class="sub">{{ $page['pricing_note'] }}</p>
             <div class="ju-plans">
                 <div class="ju-box">
@@ -229,7 +240,7 @@
 
     <section class="ju-sec" id="faq">
         <div class="wrap">
-            <h2>Pertanyaan seputar aplikasi kasir {{ \Illuminate\Support\Str::lower($page['name']) }}</h2>
+            <h2>{{ $faqTitle }}</h2>
             <div style="margin-top: 22px">
                 @foreach ($page['faq'] as $f)
                     <details class="faq-item" @if ($loop->first) open @endif>
@@ -267,6 +278,9 @@
             <div class="ju-links" style="margin-top: 18px">
                 @foreach ($others as $other)
                     <a href="{{ url('/'.$other['slug']) }}">Aplikasi kasir {{ \Illuminate\Support\Str::lower($other['name']) }}</a>
+                @endforeach
+                @foreach ($fiturLain as $fitur)
+                    <a href="{{ url('/'.$fitur['slug']) }}">{{ $fitur['crumb'] }}</a>
                 @endforeach
             </div>
         </div>

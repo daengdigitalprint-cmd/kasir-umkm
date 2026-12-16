@@ -316,6 +316,13 @@
                 @endforeach
             </nav>
 
+            <nav class="foot-usaha" aria-label="Halaman fitur">
+                <span class="label">Fitur</span>
+                @foreach (\App\Support\HalamanFitur::all() as $hf)
+                    <a href="{{ url('/'.$hf['slug']) }}">{{ $hf['crumb'] }}</a>
+                @endforeach
+            </nav>
+
             <nav class="foot-usaha foot-kota" aria-label="Aplikasi kasir per kota">
                 <span class="label">Aplikasi kasir di</span>
                 @foreach (\App\Support\KotaLayanan::all() as $kt)

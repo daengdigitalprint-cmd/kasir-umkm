@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Support\HalamanFitur;
 use App\Support\JenisUsaha;
 use App\Support\LandingPricing;
 use Illuminate\Contracts\View\View;
@@ -19,7 +20,8 @@ class JenisUsahaController extends Controller
     {
         // Slug diambil dari URL: route didaftarkan satu per satu dari JenisUsaha::slugs().
         $slug = ltrim($request->path(), '/');
-        $page = JenisUsaha::find($slug);
+        // Halaman fitur (mis. /aplikasi-stok-barang) memakai bentuk data & view yang sama.
+        $page = JenisUsaha::find($slug) ?? HalamanFitur::find($slug);
         abort_if($page === null, 404);
 
         return view('jenis-usaha.show', [
@@ -27,6 +29,7 @@ class JenisUsahaController extends Controller
             'pricing' => LandingPricing::payload(),
             'articles' => $this->relatedArticles($page['article_keywords']),
             'others' => collect(JenisUsaha::all())->reject(fn (array $p) => $p['slug'] === $slug)->values()->all(),
+            'fiturLain' => collect(HalamanFitur::all())->reject(fn (array $p) => $p['slug'] === $slug)->values()->all(),
         ]);
     }
 

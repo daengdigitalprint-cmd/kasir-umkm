@@ -88,6 +88,17 @@ Route::get('/sitemap.xml', function () {
         ];
     }
 
+    // Halaman per fitur (lastmod = file konten terakhir diubah).
+    $halamanFiturLastmod = date('Y-m-d', filemtime(app_path('Support/HalamanFitur.php')));
+    foreach (\App\Support\HalamanFitur::slugs() as $slug) {
+        $urls[] = [
+            'loc' => url('/'.$slug),
+            'changefreq' => 'monthly',
+            'priority' => '0.9',
+            'lastmod' => $halamanFiturLastmod,
+        ];
+    }
+
     // Halaman per kota + indeksnya (lastmod = file konten terakhir diubah).
     $kotaLastmod = date('Y-m-d', filemtime(app_path('Support/KotaLayanan.php')));
     $urls[] = [
@@ -147,6 +158,12 @@ Route::get('/mulai/terima-kasih', [App\Http\Controllers\AdLandingController::cla
 foreach (\App\Support\JenisUsaha::slugs() as $jenisUsahaSlug) {
     Route::get('/'.$jenisUsahaSlug, [App\Http\Controllers\JenisUsahaController::class, 'show'])
         ->name('jenis-usaha.'.$jenisUsahaSlug);
+}
+
+// ── Halaman per fitur (SEO): /aplikasi-stok-barang, dst. Bentuk data & view sama dengan jenis usaha. ──
+foreach (\App\Support\HalamanFitur::slugs() as $halamanFiturSlug) {
+    Route::get('/'.$halamanFiturSlug, [App\Http\Controllers\JenisUsahaController::class, 'show'])
+        ->name('fitur.'.$halamanFiturSlug);
 }
 
 // ── Halaman per kota (SEO lokal): /aplikasi-kasir/kota (indeks), /aplikasi-kasir-makassar, dst. ──

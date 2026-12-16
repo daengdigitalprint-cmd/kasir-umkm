@@ -152,6 +152,20 @@ final class Kompetitor
                 'best_for' => 'Toko yang butuh QRIS terintegrasi dan struk atau laporan lewat WhatsApp',
                 'consider' => 'Cabang, layar dapur, dan absensi ada di paket Business',
             ],
+            'nutapos' => [
+                'free' => 'Uji coba gratis 14 hari',
+                'price' => 'Per nota mulai Rp200 / transaksi, atau langganan mulai Rp125.000 / outlet / bulan',
+                'billing' => 'Per nota atau langganan per outlet; harga langganan berbeda per perangkat',
+                'best_for' => 'Bisnis kuliner yang ingin bayar per transaksi saat merintis lalu beralih ke langganan',
+                'consider' => 'Khusus kuliner; meja, layar dapur, loyalty, dan akuntansi adalah fitur tambahan berbayar',
+            ],
+            'griyo-pos' => [
+                'free' => 'Gratis selamanya menurut deskripsinya (berisi iklan)',
+                'price' => 'Premium lewat pembelian dalam aplikasi; harga tidak tercantum',
+                'billing' => 'Tanpa langganan bulanan',
+                'best_for' => 'Usaha kecil yang ingin kasir Android sepenuhnya offline tanpa registrasi',
+                'consider' => 'Data disimpan di perangkat; backup dilakukan sendiri',
+            ],
         ];
 
         $out = [];
@@ -1162,6 +1176,150 @@ final class Kompetitor
                     ['Apa alternatif KasirOnline?', 'Kasir UMKM by MaccaPOS punya paket {free} gratis dan paket {paid} {paid_price} per outlet per bulan yang sudah termasuk layar dapur, QR meja, serta resep & HPP.'],
                     ['Berapa harga KasirOnline?', 'Menurut situs KasirOnline, paket Gratis Rp0, Pro Rp99.000, dan Business Rp249.000 per toko per bulan, belum termasuk pajak.'],
                     ['Mana yang lebih murah untuk banyak cabang?', 'Di Kasir UMKM, cabang tambahan {outlet_addon} per bulan di atas paket {paid}. Di KasirOnline, banyak cabang ada di paket Business Rp249.000 per toko per bulan.'],
+                ],
+            ],
+
+            'nutapos' => [
+                'slug' => 'alternatif-nutapos',
+                'name' => 'Nutapos',
+                'checked_at' => '2026-12-16',
+                'checked_label' => '16 Desember 2026',
+                'sources' => [
+                    ['label' => 'halaman harga Nutapos', 'url' => 'https://nutapos.com/harga/'],
+                    ['label' => 'situs Nutapos', 'url' => 'https://nutapos.com/'],
+                ],
+                'h1' => 'Alternatif Nutapos: aplikasi kasir gratis selamanya, bukan hanya untuk kuliner',
+                'description' => 'Mencari alternatif Nutapos? Bandingkan biaya per nota dan langganan per perangkat dengan Kasir UMKM yang gratis selamanya dan dipakai juga di luar kuliner.',
+                'lead' => 'Nutapos adalah aplikasi kasir khusus kuliner dengan konsep Hybrid POS: bayar per nota mulai Rp200 per transaksi, atau langganan mulai Rp125.000 per bulan per outlet, dengan uji coba gratis 14 hari. Bila usaha Anda bukan kuliner, ingin paket gratis tanpa batas waktu, atau tidak ingin harga berbeda per perangkat, berikut perbandingan yang jujur, termasuk kapan Nutapos justru lebih cocok.',
+                'tldr' => [
+                    ['Paket gratis', 'Kasir UMKM punya paket {free} gratis selamanya. Halaman harga Nutapos mencantumkan uji coba gratis 14 hari, lalu bayar per nota atau langganan.'],
+                    ['Jenis usaha', 'Nutapos dirancang untuk bisnis kuliner. Kasir UMKM juga punya mode toko retail, apotek, laundry, dan barbershop.'],
+                    ['Nutapos lebih unggul', 'bila transaksi masih sedikit tetapi menunya banyak: skema per nota Rp200 per transaksi tidak membatasi jumlah produk, sedangkan paket {free} dibatasi {free_limits}.'],
+                ],
+                'reasons' => [
+                    ['Usaha di luar kuliner', 'Nutapos menyebut dirinya aplikasi kasir kuliner. Toko retail, apotek, laundry, dan barbershop punya kebutuhan yang berbeda.'],
+                    ['Biaya naik mengikuti jumlah nota', 'Di skema per nota, setiap transaksi dikenai mulai Rp200. Pada 50 transaksi per hari, biayanya sekitar Rp300.000 per bulan.'],
+                    ['Harga berbeda per perangkat', 'Langganan versi HP Rp125.000, sedangkan versi tablet dan versi web Rp250.000 per bulan per outlet.'],
+                ],
+                'compare' => [
+                    ['Paket gratis', 'Ada, tanpa batas waktu: paket {free} ({free_limits})', 'Tidak tercantum paket gratis; uji coba gratis 14 hari'],
+                    ['Harga paket berbayar', '{paid}: {paid_price} / bulan atau {paid_yearly} / tahun', 'Per nota mulai Rp200 / transaksi, atau langganan Rp125.000 (HP) dan Rp250.000 (tablet atau web) / bulan / outlet'],
+                    ['Biaya per transaksi', 'Tidak ada', 'Mulai Rp200 per nota di skema per nota; tidak ada di skema langganan'],
+                    ['Perangkat', 'Browser (HP, tablet, laptop) dan aplikasi Android dengan satu harga', 'Versi HP, tablet, dan web dengan harga langganan berbeda'],
+                    ['Jumlah produk', 'Paket {free} dibatasi; paket {paid} tanpa batas', 'Produk tanpa batas'],
+                    ['Meja, pesan lewat QR & layar dapur', 'Termasuk paket {paid}', 'Fitur tambahan: Pengaturan Meja Rp50.000 / bulan, My Nutapos Rp200 / transaksi, Kitchen Display System Rp99.000 / bulan / outlet'],
+                    ['Akuntansi', 'Modul Akuntansi termasuk paket {paid}', 'Fitur tambahan Rp200.000 / bulan atau Rp200 / nota'],
+                    ['Pembayaran digital', 'Mencatat QRIS dengan gambar QRIS toko; belum ada QRIS terintegrasi', 'Fitur tambahan QRIS terintegrasi, biaya 0,7% per nilai transaksi'],
+                    ['Fitur usaha khusus', 'Mode apotek, laundry, barbershop, produksi & HPP', 'Fokus kuliner: restoran, warung makan, cafe, kedai kopi, toko kue, stan kuliner'],
+                ],
+                'source_note' => 'Harga diambil dari halaman harga Nutapos. Halaman itu juga menyebut saldo skema per nota minimal Rp50.000 dan tidak kedaluwarsa, serta potongan harga untuk langganan setahun.',
+                'cost' => [
+                    'title' => 'Contoh biaya bulanan: kafe 1 outlet dengan tablet',
+                    'sub' => 'Kafe dengan meja dan layar dapur yang memakai tablet sebagai kasir.',
+                    'outlets' => 1,
+                    'theirs_title' => 'Nutapos (langganan versi tablet)',
+                    'theirs' => [
+                        ['Langganan versi tablet', 'Rp250.000'],
+                        ['Pengaturan Meja', 'Rp50.000'],
+                        ['Kitchen Display System', 'Rp99.000'],
+                    ],
+                    'theirs_total' => 'Rp399.000 / bulan',
+                    'theirs_note' => 'Belum termasuk fitur tambahan lain. Di skema per nota, biayanya mengikuti jumlah transaksi.',
+                    'ours' => [
+                        ['Paket {paid} (1 outlet)', '{paid_price}'],
+                        ['Meja & pesan lewat QR', 'Termasuk'],
+                        ['Layar antrean dapur', 'Termasuk'],
+                    ],
+                    'ours_note' => 'Tanpa biaya per transaksi dan tanpa harga berbeda per perangkat.',
+                ],
+                'strengths' => [
+                    ['Bayar per nota', 'Skema per nota tidak punya biaya langganan bulanan: mulai Rp200 per transaksi, dengan saldo yang tidak kedaluwarsa.'],
+                    ['Bebas pindah skema', 'Situsnya menyebut pengguna bisa beralih antara per nota dan langganan kapan saja tanpa kehilangan data.'],
+                    ['Pembayaran digital terintegrasi', 'QRIS terintegrasi tersedia sebagai fitur tambahan dengan biaya 0,7% per nilai transaksi.'],
+                    ['Produk tanpa batas', '"Kelola produk tanpa batas" tercantum di situsnya.'],
+                ],
+                'fit_us' => [
+                    'Usaha di luar kuliner: toko retail, apotek, laundry, atau barbershop',
+                    'Ingin memakai aplikasi kasir gratis tanpa batas waktu',
+                    'Transaksi sudah ramai dan tidak ingin biaya per nota',
+                    'Memakai tablet atau laptop tanpa harga berbeda per perangkat',
+                ],
+                'faq' => [
+                    ['Apa alternatif Nutapos yang gratis?', 'Kasir UMKM by MaccaPOS punya paket {free} gratis selamanya dengan transaksi tanpa batas, untuk {free_limits}.'],
+                    ['Berapa harga Nutapos?', 'Menurut halaman harga Nutapos, skema per nota mulai Rp200 per transaksi, dan langganan Rp125.000 (versi HP) atau Rp250.000 (versi tablet atau web) per bulan per outlet, dengan uji coba gratis 14 hari.'],
+                    ['Mana yang lebih murah, Nutapos atau Kasir UMKM?', 'Tergantung jumlah transaksi. Di skema per nota Nutapos, 30 transaksi per hari berarti sekitar Rp180.000 per bulan. Paket {paid} Kasir UMKM {paid_price} per bulan tanpa biaya per transaksi, dan paket {free} gratis untuk {free_limits}.'],
+                    ['Apakah Kasir UMKM cocok untuk usaha kuliner?', 'Ya. Paket {paid} memuat pesan lewat QR meja, layar antrean dapur, serta resep dan HPP. Nutapos lebih unggul bila Anda membutuhkan QRIS terintegrasi atau ingin membayar per transaksi.'],
+                ],
+            ],
+
+            // Sumber satu-satunya: deskripsi aplikasi di Google Play (ditulis pengembangnya).
+            // Harga versi Premium tidak tercantum di sana, jadi jangan menulis angka.
+            'griyo-pos' => [
+                'slug' => 'alternatif-griyo-pos',
+                'name' => 'Griyo Pos',
+                'checked_at' => '2026-12-16',
+                'checked_label' => '16 Desember 2026',
+                'sources' => [
+                    ['label' => 'halaman Griyo Pos di Google Play', 'url' => 'https://play.google.com/store/apps/details?id=com.griyosolusi.griyopos'],
+                ],
+                'h1' => 'Alternatif Griyo Pos: aplikasi kasir dengan data tersimpan di server',
+                'description' => 'Mencari alternatif Griyo Pos? Bandingkan kasir offline di satu HP dengan Kasir UMKM yang datanya di server dan bisa dibuka dari HP, tablet, dan laptop.',
+                'lead' => 'Griyo Pos adalah aplikasi kasir Android gratis yang berjalan offline sepenuhnya: tanpa registrasi, tanpa langganan bulanan, dan semua data disimpan di handphone atau tablet. Bila Anda perlu membuka data dari perangkat lain atau tidak ingin bergantung pada backup manual, berikut perbandingan yang jujur, termasuk kapan Griyo Pos justru lebih cocok.',
+                'tldr' => [
+                    ['Penyimpanan data', 'Griyo Pos menyimpan data di perangkat dan backup-nya disimpan sendiri, misalnya ke Google Drive. Kasir UMKM menyimpan data di server sehingga bisa dibuka dari perangkat lain.'],
+                    ['Biaya', 'keduanya bisa dipakai gratis. Griyo Pos gratis dengan iklan dan punya versi Premium; Kasir UMKM punya paket {free} gratis dan paket {paid} {paid_price} per bulan.'],
+                    ['Griyo Pos lebih unggul', 'bila Anda ingin kasir yang tidak pernah membutuhkan internet, tanpa registrasi, dan tanpa biaya bulanan.'],
+                ],
+                'reasons' => [
+                    ['Data hanya ada di perangkat', 'Menurut deskripsinya, semua data transaksi disimpan di handphone atau tablet, dan backup dilakukan oleh pengguna.'],
+                    ['Ingin memantau dari perangkat lain', 'Griyo Pos menyebut aplikasinya offline atau standalone. Pemilik yang ingin melihat penjualan dari HP sendiri membutuhkan data yang tersimpan di server.'],
+                    ['Ada iklan di versi gratis', 'Deskripsinya menyebut versi Premium ditujukan bagi yang tidak ingin diganggu iklan dan video.'],
+                ],
+                'compare' => [
+                    ['Versi gratis', 'Ada, tanpa batas waktu: paket {free} ({free_limits})', 'Gratis selamanya menurut deskripsinya; berisi iklan'],
+                    ['Versi berbayar', '{paid}: {paid_price} / bulan atau {paid_yearly} / tahun', 'Premium lewat pembelian dalam aplikasi; harga tidak tercantum di deskripsi Google Play (per 16 Desember 2026)'],
+                    ['Penyimpanan data', 'Di server; bisa dibuka dari perangkat lain dengan akun yang sama', 'Di handphone atau tablet; backup bisa disimpan di tempat lain, misalnya Google Drive'],
+                    ['Kebutuhan internet', 'Perlu internet untuk masuk dan sinkron; penjualan tetap tercatat saat internet putus', 'Tidak perlu: aplikasi offline atau standalone'],
+                    ['Registrasi', 'Perlu membuat akun', 'Tidak perlu registrasi ke server lewat email'],
+                    ['Perangkat', 'Browser (HP, tablet, laptop) dan aplikasi Android', 'Aplikasi Android untuk handphone atau tablet; versi lain tidak tercantum di deskripsi Google Play'],
+                    ['Banyak pengguna', 'Peran pemilik, admin, manajer, kasir, dan gudang; tiap pengguna masuk dari perangkatnya sendiri', 'Multi user dengan hak akses berbeda'],
+                    ['Fitur usaha khusus', 'Mode apotek, laundry, barbershop, produksi & HPP, pesan lewat QR meja', 'Progres pekerjaan (antri, proses, selesai, diambil), stok barang dan bahan baku, hutang ke pemasok'],
+                ],
+                'source_note' => 'Informasi Griyo Pos diambil dari deskripsi aplikasinya di Google Play, yang terakhir diperbarui 2 November 2026. Deskripsi itu tidak mencantumkan harga versi Premium.',
+                'cost' => [
+                    'title' => 'Contoh biaya: 1 toko dengan 1 perangkat kasir',
+                    'sub' => 'Toko kecil dengan satu perangkat. Bila Anda tidak perlu membuka data dari perangkat lain, Griyo Pos tidak punya biaya bulanan.',
+                    'outlets' => 1,
+                    'theirs_title' => 'Griyo Pos',
+                    'theirs' => [
+                        ['Versi gratis (berisi iklan)', 'Gratis'],
+                        ['Versi Premium', 'Harga tidak tercantum'],
+                    ],
+                    'theirs_total' => 'Mulai Gratis',
+                    'theirs_note' => 'Tanpa biaya berlangganan bulanan menurut deskripsinya di Google Play.',
+                    'ours' => [
+                        ['Paket {free} (tanpa batas waktu)', 'Gratis'],
+                        ['Atau paket {paid} bulanan', '{paid_price} / bulan'],
+                    ],
+                    'ours_total' => 'Mulai Gratis',
+                    'ours_note' => 'Keduanya bisa dimulai gratis. Kasir UMKM unggul bila data perlu tersimpan di server dan dibuka dari beberapa perangkat.',
+                ],
+                'strengths' => [
+                    ['Offline sepenuhnya', 'Deskripsinya menyebut usaha tetap bisa berjalan tanpa koneksi internet.'],
+                    ['Tanpa registrasi dan langganan', 'Tidak perlu mendaftar ke server lewat email dan tidak ada biaya berlangganan bulanan.'],
+                    ['Data di perangkat sendiri', 'Semua data transaksi disimpan di perangkat pengguna dan bisa dibackup ke tempat lain.'],
+                    ['Cocok untuk usaha jasa', 'Progres pekerjaan bisa diatur dari antri, proses, selesai, sampai diambil, dan pembayaran bisa dicicil.'],
+                ],
+                'fit_us' => [
+                    'Ingin data toko tersimpan di server, tidak bergantung pada satu HP',
+                    'Pemilik yang memantau penjualan dari perangkat lain',
+                    'Toko dengan beberapa kasir di perangkat berbeda',
+                    'Butuh mode apotek, pesan lewat QR meja, atau layar dapur',
+                ],
+                'faq' => [
+                    ['Apa alternatif Griyo Pos yang datanya tersimpan online?', 'Kasir UMKM by MaccaPOS menyimpan data di server, punya paket {free} gratis selamanya untuk {free_limits}, dan tetap mencatat penjualan saat internet putus.'],
+                    ['Apakah Griyo Pos gratis?', 'Menurut deskripsinya di Google Play, Griyo Pos akan selalu gratis, dengan versi Premium bagi yang tidak ingin iklan dan menginginkan fitur tambahan. Harga Premium tidak tercantum di deskripsi itu.'],
+                    ['Mana yang lebih cocok bila toko saya tidak punya internet?', 'Griyo Pos. Aplikasinya berjalan offline sepenuhnya, sedangkan Kasir UMKM membutuhkan internet untuk masuk ke akun dan menyinkronkan data.'],
                 ],
             ],
         ];
