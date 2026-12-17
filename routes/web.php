@@ -444,6 +444,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('products/{product}/purchase-units', [App\Http\Controllers\ProductUnitController::class, 'update'])
         ->name('products.purchase-units.update')
         ->middleware(['store.active', 'role.inventory']);
+    // Produk pertama untuk toko baru: produk cepat (nama + harga) dan produk contoh per jenis usaha.
+    Route::post('products/quick', [App\Http\Controllers\FirstProductController::class, 'quick'])
+        ->name('products.quick')
+        ->middleware(['store.active', 'role.inventory']);
+    Route::post('products/sample-starter', [App\Http\Controllers\FirstProductController::class, 'samples'])
+        ->name('products.sample-starter')
+        ->middleware(['store.active', 'role.inventory']);
     Route::resource('products', App\Http\Controllers\ProductController::class)->middleware(['store.active', 'role.inventory']);
 
     Route::post('product-batches/{product_batch}/destroy', [App\Http\Controllers\ProductBatchController::class, 'destroy'])

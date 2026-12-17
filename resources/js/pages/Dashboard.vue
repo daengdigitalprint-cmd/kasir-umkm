@@ -16,12 +16,13 @@ import DashboardLowStockCard from '@/components/dashboard/DashboardLowStockCard.
 import DashboardPeakHours from '@/components/dashboard/DashboardPeakHours.vue';
 import DashboardTopProducts from '@/components/dashboard/DashboardTopProducts.vue';
 import DashboardTrendChart from '@/components/dashboard/DashboardTrendChart.vue';
+import FirstProductPrompt from '@/components/dashboard/FirstProductPrompt.vue';
 import NewStoreChecklistCard from '@/components/dashboard/NewStoreChecklistCard.vue';
 import TrialBanner from '@/components/dashboard/TrialBanner.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     AlertTriangle,
     ArrowDownCircle,
@@ -75,6 +76,9 @@ interface Props {
         description: string;
         currency: string;
         products_count: number;
+        quick_product_enabled?: boolean;
+        sample_products_available?: boolean;
+        quick_product_unit?: string;
         customers_count?: number;
         today_sales?: number;
         today_transactions?: number;
@@ -654,6 +658,15 @@ const daysUntilExpiry = (dateString: string) => {
             </div>
 
             <div v-else>
+                <!-- Produk pertama: kartu ajakan bila toko belum punya produk + modal setelah toko dibuat. -->
+                <FirstProductPrompt
+                    v-if="store"
+                    v-model:open="showProductModal"
+                    :show-card="(store.products_count ?? 0) === 0"
+                    :quick-enabled="store.quick_product_enabled ?? false"
+                    :samples-available="store.sample_products_available ?? false"
+                    :unit="store.quick_product_unit ?? 'pcs'"
+                />
                 <!-- Store Info (di atas kartu sambutan) -->
                 <div class="mb-3 md:mb-4">
                     <div class="min-w-0">
@@ -1227,22 +1240,6 @@ const daysUntilExpiry = (dateString: string) => {
             </Dialog>
 
             <!-- Modal ajakan buat produk pertama -->
-            <Dialog :open="showProductModal" @update:open="showProductModal = $event">
-                <DialogContent class="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Toko Berhasil Dibuat!</DialogTitle>
-                        <DialogDescription>
-                            Selamat, toko Anda sudah aktif. Saatnya menambahkan produk pertama agar Anda bisa mulai berjualan.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter class="mt-4 items-center sm:justify-end">
-                        <Button variant="secondary" @click="showProductModal = false"> Nanti Saja </Button>
-                        <Link href="/products/create">
-                            <Button type="button"> Buat Produk </Button>
-                        </Link>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </template>
     </AdminLayout>
 

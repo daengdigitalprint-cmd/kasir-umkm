@@ -27,7 +27,17 @@ import { getCachedProducts } from '@/lib/offlineDb';
 import { resolveOnlinePrice } from '@/lib/onlinePrices';
 import { buildKotPlainLines, buildReceiptPlainLinesFromPosResponse } from '@/lib/receiptPlainText';
 import { scanFeedback } from '@/lib/scanFeedback';
-import { confirmDialog, modalError, popupSuccessCenter, promptApprovalPin, toastError, toastInfo, toastSuccess, toastWarning } from '@/lib/swal';
+import {
+    confirmDialog,
+    modalError,
+    popupSuccessCenter,
+    promptApprovalPin,
+    promptFirstShift,
+    toastError,
+    toastInfo,
+    toastSuccess,
+    toastWarning,
+} from '@/lib/swal';
 import { mergeReceiptConfig, printThermalReceipt, type ReceiptConfig } from '@/lib/thermalReceipt';
 import { dashboard } from '@/routes';
 import { Link, router, usePage } from '@inertiajs/vue3';
@@ -405,6 +415,8 @@ interface Props {
     businessTypeLabel?: string;
     preOrderHydration?: PreOrderHydration | null;
     cashShiftOpen?: CashShiftOpen | null;
+    /** Toko belum pernah membuka shift: tawarkan buka shift langsung dari kasir. */
+    firstShift?: boolean;
     /** Shift orang lain yang masih terbuka di outlet ini (menghalangi buka shift). */
     shiftHeldBy?: { user_name: string; opened_at: string | null; shift_number: string } | null;
     cashier_login_mode?: string;
@@ -502,6 +514,16 @@ async function requireOpenCashShift(): Promise<boolean> {
     }
 
     const held = props.shiftHeldBy;
+
+    // Shift pertama toko: buka langsung di sini (modal awal boleh 0), tanpa pindah ke halaman Shift.
+    if (!held && props.firstShift) {
+        const openingCash = await promptFirstShift();
+        if (openingCash !== null) {
+            router.post('/cash-shifts/open', { opening_cash: openingCash }, { preserveScroll: true });
+        }
+        return false;
+    }
+
     const shouldOpenShift = held
         ? await confirmDialog(
               'Shift masih dipakai',
@@ -4817,7 +4839,16 @@ const sendWhatsAppInvoice = () => {
                 <template v-else>
                     <p class="font-semibold">Shift kasir belum dibuka</p>
                     <p class="mt-1 text-xs leading-relaxed text-orange-900">Transaksi tidak dapat diproses sampai Anda membuka shift kasir.</p>
-                    <Link href="/cash-shifts" class="mt-2 inline-flex text-xs font-bold text-primary hover:underline">Buka Kasir →</Link>
+                    <!-- Shift pertama: buka langsung di sini, bukan pindah ke halaman Shift. -->
+                    <button
+                        v-if="props.firstShift"
+                        type="button"
+                        class="mt-2 inline-flex text-xs font-bold text-primary hover:underline"
+                        @click="requireOpenCashShift()"
+                    >
+                        Mulai jualan →
+                    </button>
+                    <Link v-else href="/cash-shifts" class="mt-2 inline-flex text-xs font-bold text-primary hover:underline">Buka Kasir →</Link>
                 </template>
             </div>
             <div

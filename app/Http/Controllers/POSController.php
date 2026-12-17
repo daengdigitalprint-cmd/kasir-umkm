@@ -290,6 +290,10 @@ class POSController extends Controller
             'businessTypeLabel' => BusinessTypePresets::TYPES[$bt] ?? BusinessTypePresets::TYPES['general'],
             'cashShiftOpen' => $cashShiftOpen,
             'shiftHeldBy' => $shiftHeldBy,
+            // Toko yang belum pernah membuka shift: kasir menawarkan buka shift langsung (modal awal boleh 0)
+            // tanpa pindah ke halaman Shift, supaya transaksi pertama tidak terhenti.
+            'firstShift' => StorePlanLimits::allowsAdvancedRetailFeatures($store)
+                && ! CashShift::query()->where('store_id', $store->id)->exists(),
             'cashier_login_mode' => $store->cashier_login_mode ?? 'email',
             'active_cashier' => session('active_cashier'),
             'cashiers' => $cashiersForPin,

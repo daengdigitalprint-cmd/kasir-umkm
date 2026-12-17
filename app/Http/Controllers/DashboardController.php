@@ -146,6 +146,10 @@ class DashboardController extends Controller
                 'description' => $store->description,
                 'currency' => $store->currency,
                 'products_count' => $store->displayProductsCount(),
+                // Produk pertama (modal & kartu di dashboard): produk cepat dan produk contoh per jenis usaha.
+                'quick_product_enabled' => \App\Support\SampleProducts::allowsQuickProduct($store->business_type),
+                'sample_products_available' => \App\Support\SampleProducts::forType($store->business_type) !== null,
+                'quick_product_unit' => \App\Support\SampleProducts::defaultUnit($store->business_type),
                 'customers_count' => $store->displayCustomersCount(),
                 'today_sales' => $todaySales,
                 'today_transactions' => $todayTransactions,

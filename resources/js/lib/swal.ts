@@ -145,6 +145,41 @@ export async function confirmDialog(
 }
 
 /**
+ * Buka shift pertama langsung dari kasir: satu isian modal awal laci (bawaan 0).
+ * Mengembalikan angka modal awal, atau null bila dibatalkan.
+ */
+export async function promptFirstShift(): Promise<number | null> {
+    const result = await Swal.fire({
+        icon: 'info',
+        title: 'Mulai jualan',
+        html:
+            'Sebelum transaksi pertama, kasir mencatat <b>uang modal di laci</b> supaya selisih kas bisa dicocokkan saat tutup toko. ' +
+            'Belum ada uang di laci? Biarkan 0.',
+        input: 'number',
+        inputValue: '0',
+        inputLabel: 'Uang modal di laci (Rp)',
+        inputAttributes: { min: '0', step: 'any', inputmode: 'numeric' },
+        showCancelButton: true,
+        confirmButtonText: 'Mulai jualan',
+        cancelButtonText: 'Nanti',
+        confirmButtonColor: '#7943e5',
+        cancelButtonColor: '#64748b',
+        reverseButtons: true,
+        inputValidator: (value) => {
+            const n = Number(value);
+            return value === '' || Number.isNaN(n) || n < 0 ? 'Isi angka 0 atau lebih.' : undefined;
+        },
+        customClass: {
+            popup: 'rounded-2xl shadow-2xl font-sans',
+            title: 'text-lg font-bold text-slate-900',
+            htmlContainer: 'text-sm text-slate-600 text-left',
+            confirmButton: 'px-6 py-2 rounded-xl font-semibold',
+            cancelButton: 'px-6 py-2 rounded-xl font-semibold',
+        },
+    });
+    return result.isConfirmed ? Number(result.value) : null;
+}
+/**
  * Konfirmasi meninggalkan halaman dengan perubahan belum disimpan.
  * Tombol aman ("Tetap di sini") jadi tombol utama dan terfokus; true = pengguna memilih keluar.
  */
