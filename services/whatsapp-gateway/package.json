@@ -9,10 +9,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "7.0.0-rc13",
+    "@whiskeysockets/baileys": "7.2.3",
     "dotenv": "^16.4.0",
     "express": "^4.21.0",
     "node-cache": "^5.1.2",

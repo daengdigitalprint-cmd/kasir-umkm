@@ -23,6 +23,7 @@ const path = require('path');
 const pino = require('pino');
 const QRCode = require('qrcode');
 const NodeCache = require('node-cache');
+const { closeAction, reconnectDelay } = require('./reconnect-policy');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -33,8 +34,6 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 /** QR yang tidak dipindai selama ini dianggap ditinggalkan; admin harus menekan "Sambungkan" lagi. */
 const QR_GIVE_UP_MS = 3 * 60_000;
-/** Batas percobaan sambung ulang otomatis sebelum menyerah dan menunggu admin. */
-const MAX_RECONNECT_ATTEMPTS = 12;
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 const baileysLogger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'warn' });
@@ -196,26 +195,31 @@ async function start() {
         current.ev.on('messages.upsert', (event) => onMessages(current, event).catch((error) => logger.error({ err: error.message }, 'messages.upsert gagal')));
     } catch (error) {
         logger.error({ err: error.message }, 'Gagal memulai sesi WhatsApp');
-        setDisconnected('Gagal memulai sesi: ' + error.message);
+
+        if (isPaired()) {
+            // Nomor sudah tertaut: jangan berhenti hanya karena satu percobaan gagal.
+            scheduleReconnect('gagal memulai sesi: ' + error.message);
+        } else {
+            setDisconnected('Gagal memulai sesi: ' + error.message);
+        }
     } finally {
         starting = false;
     }
 }
 
+/**
+ * Sambung ulang otomatis untuk nomor yang sudah tertaut. Tidak pernah menyerah:
+ * setelah beberapa percobaan cepat, terus mencoba tiap beberapa menit.
+ */
 function scheduleReconnect(reason) {
     reconnectAttempts += 1;
 
-    if (reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-        logger.error('Sambung ulang otomatis dihentikan. Tekan "Sambungkan" di panel admin.');
-        closeSocket();
-        setDisconnected('Sambungan terputus berulang kali (' + reason + ').');
-
-        return;
-    }
-
-    const delay = Math.min(60_000, 2_000 * 2 ** Math.min(reconnectAttempts - 1, 5));
+    const delay = reconnectDelay(reconnectAttempts);
     logger.warn({ attempt: reconnectAttempts, delay, reason }, 'Menyambung ulang');
     state.status = 'connecting';
+    state.qr = null;
+    state.connected_at = null;
+    state.last_error = 'Sambungan terputus (' + reason + '), menyambung ulang.';
 
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
@@ -228,7 +232,6 @@ async function onConnectionUpdate(current, update) {
     if (current !== sock) return; // event dari soket lama
 
     const { connection, lastDisconnect, qr } = update;
-    const DR = baileys.DisconnectReason;
 
     if (qr) {
         qrStartedAt = qrStartedAt || Date.now();
@@ -267,42 +270,38 @@ async function onConnectionUpdate(current, update) {
     const reason = lastDisconnect?.error?.message || 'sambungan ditutup';
     logger.warn({ code, reason }, 'Sambungan WhatsApp ditutup');
 
-    if (code === DR.loggedOut || code === DR.badSession) {
-        // Tautan dicabut dari HP atau kredensial rusak: harus scan ulang.
-        closeSocket();
-        wipeCredentials();
-        setDisconnected('Tautan WhatsApp dicabut. Scan ulang untuk menyambungkan.');
+    switch (closeAction(code, { paired: isPaired() })) {
+        case 'wipe':
+            // Tautan dicabut dari HP: harus scan ulang.
+            closeSocket();
+            wipeCredentials();
+            setDisconnected('Tautan WhatsApp dicabut. Scan ulang untuk menyambungkan.');
+            break;
 
-        return;
+        case 'hold':
+            // Jangan saling menendang dengan sesi lain: tunggu admin. Kredensial dipertahankan.
+            closeSocket();
+            setDisconnected('Sambungan digantikan sesi lain atau ditolak WhatsApp (' + reason + ').');
+            break;
+
+        case 'restart':
+            // Normal terjadi tepat setelah QR dipindai.
+            state.status = 'connecting';
+            state.qr = null;
+            start();
+            break;
+
+        case 'expire-qr':
+            // Belum pernah tertaut (QR kedaluwarsa): jangan membuat QR baru tanpa diminta.
+            closeSocket();
+            wipeCredentials();
+            setDisconnected('QR kedaluwarsa. Tekan "Sambungkan" untuk mencoba lagi.');
+            break;
+
+        default:
+            // Gangguan sementara (termasuk galat stream berkode 500): kredensial tetap, sambung ulang.
+            scheduleReconnect(reason);
     }
-
-    if (code === DR.connectionReplaced || code === DR.multideviceMismatch || code === DR.forbidden) {
-        // Jangan saling menendang dengan sesi lain: tunggu admin.
-        closeSocket();
-        setDisconnected('Sambungan digantikan sesi lain atau ditolak WhatsApp (' + reason + ').');
-
-        return;
-    }
-
-    if (code === DR.restartRequired) {
-        // Normal terjadi tepat setelah QR dipindai.
-        state.status = 'connecting';
-        state.qr = null;
-        start();
-
-        return;
-    }
-
-    if (!isPaired()) {
-        // Belum pernah tertaut (QR kedaluwarsa): jangan membuat QR baru tanpa diminta.
-        closeSocket();
-        wipeCredentials();
-        setDisconnected('QR kedaluwarsa. Tekan "Sambungkan" untuk mencoba lagi.');
-
-        return;
-    }
-
-    scheduleReconnect(reason);
 }
 
 /* ============================== Chat masuk -> webhook ============================== */
