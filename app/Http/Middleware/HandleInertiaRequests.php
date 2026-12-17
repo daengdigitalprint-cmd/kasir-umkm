@@ -83,6 +83,8 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
                 'show_product_modal' => fn () => $request->session()->get('show_product_modal'),
                 'new_store_checklist' => fn () => $request->session()->get('new_store_checklist'),
+                // Peristiwa analitik sekali tayang (mis. 'sign_up' setelah daftar) untuk dataLayer GTM.
+                'analytics_event' => fn () => $request->session()->get('analytics_event'),
             ],
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [

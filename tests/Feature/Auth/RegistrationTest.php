@@ -23,6 +23,38 @@ test('new users can register', function () {
     $response->assertRedirect(route('stores.create', absolute: false));
 });
 
+test('pendaftaran menandai peristiwa sign_up sekali untuk dataLayer', function () {
+    $this->post(route('register.store'), [
+        'name' => 'Test User',
+        'email' => 'daftar@example.com',
+        'whatsapp' => '0812-3456-7890',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHas('analytics_event', 'sign_up');
+
+    // Halaman berikutnya membawa peristiwanya ke frontend...
+    $this->get(route('stores.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('flash.analytics_event', 'sign_up'));
+
+    // ...dan hanya sekali: membuka halaman yang sama lagi tidak mengirim ulang.
+    $this->get(route('stores.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('flash.analytics_event', null));
+});
+
+test('pendaftaran yang gagal validasi tidak menandai peristiwa sign_up', function () {
+    $this->post(route('register.store'), [
+        'name' => 'Test User',
+        'email' => 'bukan-email',
+        'whatsapp' => '0812-3456-7890',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionMissing('analytics_event');
+
+    $this->assertGuest();
+});
+
 test('pengguna baru melihat onboarding ringkas, bukan form outlet lengkap', function () {
     $user = User::factory()->create(['store_id' => null]);
 

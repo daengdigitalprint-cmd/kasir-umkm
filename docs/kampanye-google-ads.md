@@ -61,17 +61,19 @@ Tawaran awal Manual CPC, diambil dari batas bawah Keyword Planner: grup Gratis R
 
 ## Pelacakan konversi
 
-Situs sudah memuat Google Tag Manager di semua halaman publik, jadi tag konversi dipasang lewat GTM tanpa mengubah kode.
+Situs memuat Google Tag Manager di semua halaman publik, dan aplikasi mengirim peristiwa `sign_up` ke dataLayer tepat satu kali setelah akun berhasil dibuat (kode: `resources/js/lib/analytics.ts`). Tag konversi dipasang di GTM dengan peristiwa itu sebagai pemicu.
 
 1. Di Google Ads, buat tindakan konversi **"Daftar akun"** (kategori Sign-up, hitung satu per klik) sebagai konversi utama.
 2. Di GTM, tambahkan tag **Conversion Linker** di semua halaman.
-3. Di GTM, tambahkan tag **Google Ads Conversion Tracking** dengan ID dan label dari langkah 1. Pemicu: tampilan halaman pembuatan toko, yaitu halaman yang muncul tepat setelah pendaftaran berhasil.
-4. Uji dengan satu pendaftaran sungguhan lewat mode Preview GTM sebelum iklan dinyalakan.
+3. Di GTM, buat pemicu jenis **Custom Event** dengan nama peristiwa `sign_up`.
+4. Di GTM, tambahkan tag **Google Ads Conversion Tracking** dengan ID dan label dari langkah 1, memakai pemicu dari langkah 3.
+5. Uji dengan satu pendaftaran sungguhan lewat mode Preview GTM sebelum iklan dinyalakan: peristiwa `sign_up` harus muncul satu kali, dan tag konversi harus menyala pada peristiwa itu.
 
-Kelemahan pemicu di langkah 3: halaman pembuatan toko juga bisa dibuka pengguna lama yang belum punya toko, jadi hitungannya bisa sedikit berlebih. Cara yang lebih tepat adalah aplikasi mengirim peristiwa `sign_up` ke dataLayer tepat setelah pendaftaran; itu perubahan kode kecil yang belum dikerjakan.
+Peristiwa `sign_up` hanya terkirim untuk pendaftaran yang berhasil. Pendaftaran yang gagal validasi dan kunjungan ulang ke halaman pembuatan toko tidak mengirimnya.
 
-Jangan menyalakan iklan sebelum langkah 4 lulus. Tanpa konversi, tidak ada cara menilai kata kunci mana yang layak dibayar.
+**Cuplikan GTM:** sejak 17 Desember 2026 cuplikan di situs mengikuti urutan resmi Google (`gtm.start` didorong sebelum `gtm.js` dimuat), supaya pemicu Page View ("All Pages") menyala. Di langkah 5, pastikan tag Conversion Linker benar-benar menyala di setiap halaman.
 
+Jangan menyalakan iklan sebelum langkah 5 lulus. Tanpa konversi, tidak ada cara menilai kata kunci mana yang layak dibayar.
 ---
 
 Ad group structure:

@@ -14,6 +14,7 @@ import type { DefineComponent } from 'vue';
 import { createApp, h, type App as VueApp } from 'vue';
 import { initializeTheme } from './composables/useAppearance';
 import { hideInitialPreloader, installNavigationLoader } from './lib/navigationLoader';
+import { pushAnalyticsEvent } from './lib/analytics';
 import { processInertiaFlash, type InertiaFlash } from './lib/swal';
 
 // Expose Swal ke window agar script inline (mis. promptPwaVersionReload di app.blade.php)
@@ -197,6 +198,9 @@ function installErrorBoundary(app: VueApp) {
     });
 }
 
+/** Flash dari server: pesan toast + peristiwa analitik sekali tayang. */
+type AppFlash = InertiaFlash & { analytics_event?: string | null };
+
 createInertiaApp({
     // Judul yang sudah memuat merek ("… | Kasir UMKM by MaccaPOS") tidak diberi akhiran APP_NAME lagi
     // (sebelumnya jadi "… Kasir UMKM by MaccaPOS - kasirumkm"; judul halaman lain tidak berubah).
@@ -206,8 +210,9 @@ createInertiaApp({
         const app = createApp({ render: () => h(App, props) });
         app.use(plugin);
 
-        const initial = (props as { initialPage?: { props?: { flash?: InertiaFlash } } }).initialPage?.props?.flash;
+        const initial = (props as { initialPage?: { props?: { flash?: AppFlash } } }).initialPage?.props?.flash;
         processInertiaFlash(initial ?? null);
+        pushAnalyticsEvent(initial?.analytics_event);
 
         // Token CSRF berganti saat login/ganti sesi tanpa muat ulang halaman, sedangkan
         // <meta name="csrf-token"> hanya diisi saat muat penuh. Selaraskan tiap navigasi
@@ -221,8 +226,9 @@ createInertiaApp({
         syncCsrfMeta((props as { initialPage?: { props?: { csrf_token?: unknown } } }).initialPage?.props);
 
         router.on('success', (event) => {
-            const page = (event as CustomEvent<{ page: { props: { flash?: InertiaFlash; csrf_token?: unknown } } }>).detail?.page;
+            const page = (event as CustomEvent<{ page: { props: { flash?: AppFlash; csrf_token?: unknown } } }>).detail?.page;
             processInertiaFlash(page?.props?.flash ?? null);
+            pushAnalyticsEvent(page?.props?.flash?.analytics_event);
             syncCsrfMeta(page?.props);
         });
 

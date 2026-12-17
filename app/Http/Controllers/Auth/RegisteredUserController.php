@@ -80,7 +80,9 @@ class RegisteredUserController extends Controller
 
         // Langsung ke langkah 2 (siapkan toko) — tanpa mampir dashboard yang
         // akan melempar balik dengan pesan error "perlu membuat toko".
-        return to_route('stores.create');
+        // Flash analytics_event dikirim sekali ke dataLayer oleh frontend (resources/js/lib/analytics.ts),
+        // supaya konversi "daftar akun" terhitung tepat saat akun dibuat, bukan tiap halaman ini dibuka.
+        return to_route('stores.create')->with('analytics_event', 'sign_up');
     }
 
     /**
