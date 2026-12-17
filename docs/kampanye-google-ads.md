@@ -40,7 +40,24 @@ Batas biaya per pendaftar yang masih balik modal:
 biaya maksimum per pendaftar = (% pendaftar yang jadi berbayar) × (rata-rata bulan berlangganan) × Rp99.000
 ```
 
-Contoh: bila 5% pendaftar naik ke paket berbayar dan bertahan rata-rata 6 bulan, batasnya 0,05 × 6 × Rp99.000 ≈ **Rp30.000 per pendaftar**. Kedua angka itu belum ada di dokumen ini dan harus diambil dari data pelanggan Kasir UMKM sebelum menilai kampanye.
+Contoh: bila 5% pendaftar naik ke paket berbayar dan bertahan rata-rata 6 bulan, batasnya 0,05 × 6 × Rp99.000 ≈ **Rp30.000 per pendaftar**.
+
+### Angka nyata dari database produksi (17 Desember 2026)
+
+| Ukuran | Angka |
+|---|---|
+| Pendaftar pemilik toko (April–Desember 2026, tanpa akun demo) | 81 |
+| Pernah membuat transaksi di kasir | 20 (±25%) |
+| Pernah membayar langganan | 8 (±10% dari pendaftar, ±40% dari yang aktif berjualan) |
+| Bayar bulanan / tahunan | 5 / 3 |
+| Total pembayaran terkonfirmasi (langganan + add-on) | Rp7.254.000 |
+| Pendapatan per pendaftar sejauh ini | ±Rp89.600 |
+| Sama, tanpa satu pelanggan terbesar (54% pendapatan) | ±Rp42.000 |
+| Jarak daftar ke bayar | 0–45 hari, tengahnya ±8 hari |
+
+**Batas biaya per pendaftar yang dipakai: Rp25.000.** Angka nyata di atas Rp40.000–Rp90.000, tetapi (1) sampelnya hanya 8 pembayar dan setengah pendapatan datang dari satu pelanggan, (2) pendaftar dari kata kunci "gratis" kemungkinan lebih jarang membayar daripada rata-rata, dan (3) biaya layanan belum dikurangkan. Tinjau ulang batas ini setelah 50 pendaftar dari iklan.
+
+Masalah terbesar yang terlihat bukan di iklan melainkan aktivasi: hanya ±25% pendaftar pernah membuat transaksi, padahal dari yang aktif berjualan ±40% akhirnya membayar.
 
 ## Pengaturan kampanye
 
