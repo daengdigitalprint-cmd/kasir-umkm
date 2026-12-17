@@ -110,13 +110,13 @@ onUnmounted(() => {
                     <!-- Panel kanan: form -->
                     <div class="col-12 lp-auth-form-wrap">
                         <div class="lp-auth-form">
-                            <div class="lp-auth-mobile-logo mb-4 text-center">
+                            <div class="lp-auth-mobile-logo text-center">
                                 <Link href="/">
                                     <img :src="maskotUrl" alt="Kasir UMKM by MaccaPOS" class="lp-auth-mobile-logo-img" />
                                 </Link>
                             </div>
 
-                            <div class="gt-section-title style-3 mb-4">
+                            <div class="gt-section-title style-3">
                                 <h6 class="tt-capitalize wow fadeInUp">{{ affiliateLogin ? 'Program Afiliasi' : 'Selamat datang kembali' }}</h6>
                                 <h2 class="char-animation">{{ affiliateLogin ? 'Masuk ke akun afiliasi' : 'Masuk ke akun Anda' }}</h2>
                             </div>
@@ -293,6 +293,11 @@ onUnmounted(() => {
         padding: 24px 18px;
         border-radius: 16px;
     }
+}
+
+.lp-auth-mobile-logo,
+.lp-auth-form .gt-section-title.style-3 {
+    margin-bottom: 24px;
 }
 
 .lp-auth-mobile-logo-img {
@@ -548,6 +553,47 @@ onUnmounted(() => {
     }
     .lp-auth-form {
         max-width: 100%;
+    }
+}
+
+/* Desktop: kartu dipadatkan supaya muat satu layar laptop (tinggi ±650px) tanpa scroll. */
+@media (min-width: 992px) {
+    .lp-auth-form-wrap {
+        padding: 16px 24px;
+    }
+    .lp-auth-form {
+        max-width: 440px;
+        padding: 28px 36px;
+    }
+    .lp-auth-form .gt-section-title.style-3 h2 {
+        font-size: 1.75rem;
+    }
+    .lp-auth-mobile-logo {
+        margin-bottom: 16px;
+    }
+    .lp-auth-mobile-logo-img {
+        height: 52px;
+    }
+    .lp-auth-form .gt-section-title.style-3 {
+        margin-bottom: 0;
+    }
+    .lp-auth-form-fields {
+        gap: 14px;
+        margin-top: 18px;
+    }
+    .lp-auth-input :deep(.lp-auth-input-control) {
+        height: 48px !important;
+    }
+    .lp-auth-submit {
+        height: 48px;
+        margin-top: 4px;
+    }
+    .lp-auth-divider {
+        margin: 16px 0 12px;
+        line-height: 1.4;
+    }
+    .lp-auth-alt {
+        height: 48px;
     }
 }
 </style>
